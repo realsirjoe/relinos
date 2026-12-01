@@ -1086,7 +1086,7 @@ async def ActionLoop(browser: "BrowserManager", actions: list[Action], startTime
             if action.typ == actionGoTo:
                 debugMsg = f"{iS} Visit {action.v0}"
                 logger.debug(debugMsg)
-                await cloudflarePass(browser, action.v0, startTime=startTime, tempDir=tempDir, debugDir=debugDir, debug=debug)
+                await botPass(browser, action.v0, startTime=startTime, tempDir=tempDir, debugDir=debugDir, debug=debug)
             elif action.typ == actionSelect:
                 debugMsg = f"{iS} Select {action.v0}"
                 logger.debug(debugMsg)
@@ -1868,7 +1868,7 @@ async def screenshotLoop(browser: BrowserManager, dirPath: str, debugMsg: str, s
     except asyncio.CancelledError:
         pass
 
-async def cloudflarePass(browser: BrowserManager, url: str, startTime: int, tempDir: str, debugDir: str, debug: bool = False) -> bool:
+async def botPass(browser: BrowserManager, url: str, startTime: int, tempDir: str, debugDir: str, debug: bool = False) -> bool:
     hasCloudflare = False
 
     screenshotTask = None
@@ -1879,7 +1879,7 @@ async def cloudflarePass(browser: BrowserManager, url: str, startTime: int, temp
         )
 
     try:
-        async with browser.page.expect_and_bypass_cloudflare_captcha():
+        async with browser.page.expect_and_pass_captchas():
             await browser.go_to(url)
 
             # just internal testing maybe remove until "has cloudflare" print
