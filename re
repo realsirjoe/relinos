@@ -9,12 +9,21 @@ serverName = "http://0.0.0.0:8032"
 
 getUsage = """Usage: relinos get [options...] <url>
  -a, --action <type> <v0> <v1> Action to perform
- -c, --cache <duration>        Uses cached request if more recent than duration (e.g. 60m, 24h, 30d, 99y, ...)
+ -c, --cache <duration>        Use cached request if more recent than duration (e.g. 60m, 24h, 30d, 99y, ...)
  -d, --debug                   Debug mode 
  -e, --extraction              XPathschema to use for json format 
  -f, --format <format>         html, md or json 
- -r, --render                  Renders the url in a real browser 
- -s, --sessionID <sessionID>   Continues with existing session cookies, localStorage and indexedDB"""
+ -r, --render                  Render the url in a real browser
+ -s, --sessionID <sessionID>   Continue with existing session cookies, localStorage and indexedDB"""
+
+doUsage = """Usage: relinos do [options...]
+ -c, --cache <duration>        Use cached request if more recent than duration (e.g. 60m, 24h, 30d, 99y, ...)
+ -d, --debug                   Debug mode
+ -e, --extraction              XPathschema to use for json format
+ -f, --format <format>         html, md or json
+ --param.<name> <value>        Set a param of routine
+ -n, --name <name>             Specify the routine to perform
+ -s, --sessionID <sessionID>   Continue with existing session cookies, localStorage and indexedDB"""
 
 def error(text=getUsage):
     print(text)
@@ -118,6 +127,7 @@ if subcommand == "get":
         if debugUrl: subprocess.run([openCommand, debugUrl])
 elif subcommand == "do":
     url = serverName + "/" + subcommand
+    if p.i >= len(p.args): error(doUsage)
 
     body = {}
     while p.i < len(p.args):
