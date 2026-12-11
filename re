@@ -85,8 +85,8 @@ if subcommand == "get":
         elif p.arg() in ["--action", "-a"]:
             if "actions" not in body: body["actions"] = []
             p.i += 1
-            actionArr = []
-            for _ in range(3):
+            actionArr = [p.eatParam("--action")]
+            for _ in range(2):
                 if p.i < len(p.args) and not p.arg().startswith("--"):
                     actionArr.append(p.arg())
                     p.i += 1
