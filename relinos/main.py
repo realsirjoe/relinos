@@ -227,6 +227,22 @@ async def debugSession(sessionSignature: str) -> HTMLResponse:
     </html>
     """)
 
+@app.get("/search")
+async def search(q: str = "") -> Response:
+    data = []
+
+    extractions = searchExtractions(term=q)
+    # only displays some properties
+    for e in extractions:
+        data.append({"name": e.name, "description": e.description, "domain": e.domain, "url": e.url, "type": "extraction"})
+
+    for r in searchRoutines(q):
+        r["type"] = "routine"
+        data.append(r)
+
+    data = sorted(data, key=lambda x: x["name"])
+    return JSONResponse(data)
+
 @app.get("/routines")
 async def search_routines(q: str = "") -> Response:
     return JSONResponse(searchRoutines(q))

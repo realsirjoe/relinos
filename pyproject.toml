@@ -9,5 +9,5 @@ relinos = ["data/*", "extensions/*"]
 
 [project]
 name = "relinos"
-version = "0.7.10"
+version = "0.7.11"
 description = "Self hosted scraping api"
