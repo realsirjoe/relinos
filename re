@@ -116,5 +116,55 @@ if subcommand == "get":
     if body.get("debug"):
         debugUrl = resp.headers.get("x-debug-url")
         if debugUrl: subprocess.run([openCommand, debugUrl])
+elif subcommand == "do":
+    url = serverName + "/" + subcommand
+
+    body = {}
+    while p.i < len(p.args):
+        if p.arg() in ["--name", "-n"]:
+            p.i += 1
+            body["name"] = p.eatParam("--name")
+        elif p.arg() in ["--cache", "-c"]:
+            p.i += 1
+            body["cache"] = p.eatParam("--cache")
+        elif p.arg() in ["--format", "-f"]:
+            p.i += 1
+            body["format"] = p.eatParam("--format")
+        elif p.arg() in ["--debug", "-d"]:
+            p.i += 1
+            body["debug"] = True 
+        elif p.arg() in ["--sessionID", "-s"]:
+            p.i += 1
+            body["sessionID"] = p.eatParam("--sessionID")
+        elif p.arg() in ["--extraction", "-e"]:
+            p.i += 1
+            body["extraction"] = p.eatParam("--extraction")
+        elif p.arg().startswith("--param") or p.arg().startswith("--p"): 
+            if "params" not in body: body["params"] = {}
+            arg = p.arg()
+            paramKey = arg.removeprefix("--param.")
+            paramKey = paramKey.removeprefix("--p.")
+            p.i += 1
+            paramValue = p.eatParam(arg)
+            body["params"][paramKey] = paramValue
+        else:
+            error(f"Unknown option {p.arg()}")
+
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="GET"
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            respBody = resp.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        try:
+            error(json.loads(e.read().decode("utf-8"))["detail"])
+        except Exception:
+            error("Unknown error")
+    
+    print(respBody)
 else: 
     error()
