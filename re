@@ -4,6 +4,7 @@ import subprocess
 import json
 import urllib.request
 import urllib.error
+import urllib.parse
 
 serverName = "http://0.0.0.0:8032" 
 
@@ -61,7 +62,7 @@ if len(args) == 0: error()
 p = Parser(args)
 
 subcommand = p.arg()
-if subcommand not in ["get", "do"]:
+if subcommand not in ["get", "do", "ls", "search"]:
     # 'get' is the default command
     subcommand = "get"
 else:
@@ -176,5 +177,43 @@ elif subcommand == "do":
             error("Unknown error")
     
     print(respBody)
+elif subcommand in ["ls", "search"]:
+    url = serverName + "/" + "search"
+    params = {}
+
+    longFormat = False
+    while p.i < len(p.args):
+        if p.arg() in ["--query", "-q"]:
+            p.i += 1
+            params["q"] = p.eatParam("--query")
+        if p.arg() in ["-l"]:
+            p.i += 1
+            longFormat = True
+        else:
+            error(f"Unknown option {p.arg()}")
+
+    queryString = urllib.parse.urlencode(params)
+    req = urllib.request.Request(
+        url + "?" + queryString,
+        headers={"Content-Type": "application/json"},
+        method="GET"
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            respBody = resp.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        try:
+            error(json.loads(e.read().decode("utf-8"))["detail"])
+        except Exception:
+            error("Unknown error")
+
+    data = json.loads(respBody)
+    if longFormat:
+        for item in data:
+            print(f"{item['type'][0]:<2}{item.get('domain', '')[:24]:<25}{item['name']}")
+    else:
+        for item in data:
+            print(item["name"])
+
 else: 
     error()
