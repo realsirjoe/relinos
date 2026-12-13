@@ -242,7 +242,7 @@ class ExtractionMeta:
     coverageScore: float
 
     def __init__(self, name: str, description: str, domain: str, url: str, keyCount: int, keyCoverage: float, coverageScore: float):
-        self.name = name 
+        self.name = name.lower().strip()
         self.description = description
         self.domain = domain
         self.url = url
@@ -250,10 +250,15 @@ class ExtractionMeta:
         self.keyCoverage = keyCoverage
         self.coverageScore = coverageScore
         # prefixed to avoid hash collisions with routine names
-        self.id = sha1("e_" + self.name)
+        self.id = ExtractionMeta.id(self.name)
 
         # simplified url that can possibly match request to correct extraction
         self.urlName = generateUrlName(self.url)
+
+    @staticmethod
+    #TODO possibly no need for e_ prefix anymore
+    def id(name: str) -> str:
+        return sha1("e_" + name)
 
 transformMap = {
     "url_quote": urllib.parse.quote,
@@ -315,7 +320,7 @@ class Routine:
     def __init__(
             self, name: str, description: str, params: dict[str, RoutineParam], 
             url: str, render: bool, actions: list[Action], pagination: Pagination | None, 
-            extraction: str|dict[str, JsonType] = "", version: str = "0.4"
+            extraction: str|dict[str, JsonType] = "", version: str = "0.8"
         ):
         """
         Routines are reusable functions that interact with the web
@@ -323,12 +328,12 @@ class Routine:
           can return data in various formats like html, md and json
         """
         # names are case insensitive
-        self.name = name.lower()
+        self.name = name.lower().strip()
         self.version = version
         self.description = description
 
         # prefix to avoid collisions with extractions or other possible future types in object directory
-        self.id = sha1("r_" + self.name)
+        self.id = Routine.id(self.name)
 
         # checks for duplicate params
         if len(params.keys()) != len(set(params.keys())):
@@ -346,6 +351,11 @@ class Routine:
         self.render = render
 
         self.extraction = extraction
+
+    @staticmethod
+    #TODO possibly no need for r_ prefix anymore
+    def id(name: str) -> str:
+        return sha1("r_" + name)
 
     def helpMessage(self) -> str:
         s = f"{self.name}\n"
@@ -438,7 +448,7 @@ class Routine:
             - md format  : all pages will be joined with a long line of --------- in between
             - json format: it will be "fused", see fuseData
         """
-        if self.version != "0.4": 
+        if self.version != "0.8":
             raise APIException(f"You are running the unsupported routine {self.name} with version ({self.version}, look at migrate in README.md")
 
         if params is None: params = {}
@@ -572,7 +582,7 @@ createExtractionTable()
 
 extractionWriteLock = threading.Lock()
 
-def getExtractionPath(id: str) -> str:
+def getStoragePath(id: str) -> str:
     idStart = id[:2]
     idTail = id[2:]
     return os.path.join(storageDirPath, idStart, idTail)
@@ -698,6 +708,34 @@ def moveExtractionFile(extractionID: str, oldName: str, newName: str) -> bool:
         os.replace(oldPath, newPath)
         return True
 
+def moveExtraction(oldName: str, newName: str) -> None:
+    oldName = oldName.lower().strip()
+    newName = newName.lower().strip()
+    if oldName == newName: return
+
+    oldID = ExtractionMeta.id(oldName)
+    newID = ExtractionMeta.id(newName)
+
+    oldPath = getStoragePath(oldID)
+    newPath = getStoragePath(newID)
+
+    os.makedirs(os.path.dirname(newPath), exist_ok=True)
+
+    with extractionWriteLock, closing(sqlite3.connect(dbPath)) as conn, conn:
+        row = conn.execute("SELECT id FROM extractions WHERE id = ?", (newID,)).fetchone()
+        if row is not None: raise APIException(f"Extraction '{newName}' already exists")
+
+        cursor = conn.execute("UPDATE extractions SET id = ?, name = ? WHERE id = ?",(newID, newName, oldID,))
+        if cursor.rowcount == 0:
+            raise APIException(f"Extraction '{oldName}' does not exist")
+
+        try:
+            os.rename(oldPath, newPath)
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+
 def searchExtractions(term: str = "", domain: str = "") -> list[ExtractionMeta]:
     with closing(sqlite3.connect(dbPath)) as conn, conn:
         conn.row_factory = sqlite3.Row
@@ -770,8 +808,60 @@ def createRoutineTable() -> None:
                 createdAt INTEGER NOT NULL DEFAULT (strftime('%s', 'now'))
             )
         """);
-
 createRoutineTable()
+
+def createDBTriggers() -> None:
+    with closing(sqlite3.connect(dbPath)) as conn, conn:
+        conn.execute("""
+            CREATE TRIGGER IF NOT EXISTS extraction_name_unique_insert
+            BEFORE INSERT ON extractions
+            WHEN EXISTS (SELECT 1 FROM routines WHERE name = NEW.name)
+            BEGIN
+                SELECT RAISE(ABORT, 'Name already exists in routines');
+            END
+        """)
+
+        conn.execute("""
+            CREATE TRIGGER IF NOT EXISTS extraction_name_unique_update
+            BEFORE UPDATE OF name ON extractions
+            WHEN EXISTS (SELECT 1 FROM routines WHERE name = NEW.name)
+            BEGIN
+                SELECT RAISE(ABORT, 'Name already exists in routines');
+            END
+        """)
+
+        conn.execute("""
+            CREATE TRIGGER IF NOT EXISTS routine_name_unique_insert
+            BEFORE INSERT ON routines
+            WHEN EXISTS (SELECT 1 FROM extractions WHERE name = NEW.name)
+            BEGIN
+                SELECT RAISE(ABORT, 'Name already exists in extractions');
+            END
+        """)
+
+        conn.execute("""
+            CREATE TRIGGER IF NOT EXISTS routine_name_unique_update
+            BEFORE UPDATE OF name ON routines
+            WHEN EXISTS (SELECT 1 FROM extractions WHERE name = NEW.name)
+            BEGIN
+                SELECT RAISE(ABORT, 'Name already exists in extractions');
+            END
+        """)
+
+createDBTriggers()
+
+#TODO remove migration notice eventually
+def checkDuplicateNames():
+    """ check for duplicate extraction and routine names """
+
+    with closing(sqlite3.connect(dbPath)) as conn, conn:
+        rows = conn.execute("SELECT 1 FROM extractions t1 INNER JOIN routines t2 ON LOWER(TRIM(t1.name)) = LOWER(TRIM(t2.name));").fetchall()
+
+    if rows:
+        raise Exception(
+                "It looks like you are still on an older version ( < 0.8 ) of relinos, "
+                "look into 'Migrate from Older Versions' on the README.md"
+            )
 
 routineWriteLock = threading.Lock()
 
@@ -788,7 +878,9 @@ def addRoutine(routine: Routine, overwrite: bool = False) -> None:
 
         if not routine.name:
             raise APIException("Cannot add routine without a routine.name")
-        rawRoutine = json.dumps(serialize(routine), indent=4, ensure_ascii=False) 
+        serializedRoutine = serialize(routine)
+        del serializedRoutine["name"]
+        rawRoutine = json.dumps(serializedRoutine, indent=4, ensure_ascii=False)
 
         idStart = routine.id[:2]
         idTail = routine.id[2:]
@@ -880,7 +972,37 @@ def getRoutine(name: str, version: int = -1) -> tuple[Routine | None, bool]:
     except FileNotFoundError:
         return None, False
 
-    return deserialize(Routine, json.loads(rawRoutine)), True
+    serializedRoutine = json.loads(rawRoutine)
+    serializedRoutine["name"] = name
+    return deserialize(Routine, serializedRoutine), True
+
+def moveRoutine(oldName: str, newName: str) -> None:
+    oldName = oldName.lower().strip()
+    newName = newName.lower().strip()
+    if oldName == newName: return
+
+    oldID = Routine.id(oldName)
+    newID = Routine.id(newName)
+
+    oldPath = getStoragePath(oldID)
+    newPath = getStoragePath(newID)
+
+    os.makedirs(os.path.dirname(newPath), exist_ok=True)
+
+    with routineWriteLock, closing(sqlite3.connect(dbPath)) as conn, conn:
+        row = conn.execute("SELECT id FROM routines WHERE id = ?", (newID,)).fetchone()
+        if row is not None: raise APIException(f"Routine '{newName}' already exists")
+
+        cursor = conn.execute("UPDATE routines SET id = ?, name = ? WHERE id = ?",(newID, newName, oldID,))
+        if cursor.rowcount == 0:
+            raise APIException(f"Routine '{oldName}' does not exist")
+
+        try:
+            os.rename(oldPath, newPath)
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
 
 def searchRoutines(term: str, limit: int = 100) -> list[dict[str, Any]]:
     with closing(sqlite3.connect(dbPath)) as conn, conn:

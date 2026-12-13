@@ -392,3 +392,7 @@ to automatically update your existing routines inside `~/.relinos` to the newest
 If you're upgrading from Relinos **< 0.7** the cache structure has changed. Run
 
 ```source ~/.relinos/env/bin/activate; python3 -m relinos.migrate.to_0_7``` 
+
+If you're upgrading from Relinos **< 0.8** Extraction and Routine names must be unique across each other now. Run
+
+```git checkout v0.8.0; source ~/.relinos/env/bin/activate; python3 -m relinos.migrate.to_0_8; git checkout master```

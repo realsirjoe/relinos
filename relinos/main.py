@@ -14,13 +14,14 @@ from starlette.types import Scope
 
 from relinos.config import debugDirPath, serverName
 
-from relinos.scraping_api import Action, Pagination, ScrapingException, APIException, Routine, getRoutine, searchRoutines, searchExtractions, RoutineParam, getBrowser, returnBrowser, ExtractionMeta, addExtraction, getExtraction, searchExtractions, deleteExtraction, addRoutine, kindStr, deleteRoutine, saveStorage, deleteStorage, sha1
+from relinos.scraping_api import Action, Pagination, ScrapingException, APIException, Routine, getRoutine, searchRoutines, searchExtractions, RoutineParam, getBrowser, returnBrowser, ExtractionMeta, addExtraction, getExtraction, searchExtractions, deleteExtraction, addRoutine, kindStr, deleteRoutine, saveStorage, deleteStorage, sha1, checkDuplicateNames
 from relinos.normalize import urlToDomain, keyCounts
 from relinos.parse import getCoverageScore, ParseException, JsonType
 from relinos.tools import serialize, deserialize
 
 logger = logging.getLogger(__name__)
 
+checkDuplicateNames()
 
 class ActionModel(BaseModel):
     typ: str
