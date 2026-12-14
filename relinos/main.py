@@ -87,14 +87,14 @@ class RoutineParamModel(BaseModel):
 
 class AddRoutineRequestModel(GetRequestModel):
     description: str = ""
-    params: dict[str, RoutineParamModel]
+    params: dict[str, RoutineParamModel] = {}
 
 class RoutineRequestModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str
     # need to use Strict otherwise bool is valid
-    params: dict[str, StrictInt|StrictFloat|str]
+    params: dict[str, StrictInt|StrictFloat|str] = {}
 
     format: str = "html"
     extraction: str|dict[str, JsonType] = ""
@@ -250,22 +250,29 @@ async def search_routines(q: str = "") -> Response:
 
 @app.post("/routines/{routineName}")
 async def add_routine(request: Request, routineName: str, req: AddRoutineRequestModel, overwrite: bool = Query(False)) -> Response:
-    # parsing routine params
-    routineParams = {}
-    for pName in req.params.keys():
-        pModel = req.params[pName]
-        routineParams[pName] = RoutineParam(
-            description=pModel.description, 
-            default=pModel.default, kind=pModel.kind
-        )
-
     actions = parseActions(req.actions) 
     pagination = parsePagination(req.pagination)
 
     maxCacheAge, err = durationToSeconds(req.cache)
     if err: raise HTTPException(status_code=400, detail=f"Invalid cache duration '{req.cache}', valid examples '30s', '10m', '1h', '7d', '10y'")
 
-    # MONKEY PATCH and return patched result
+    paramNames = set()
+    paramNames.update(Routine.getParamRefs(req.url))
+    paramNames.update(Routine.getParamRefs(actions))
+    paramNames.update(Routine.getParamRefs(pagination))
+
+    # parsing routine params
+    routineParams = {}
+    for pName in paramNames:
+        pModel = req.params.get(pName, None)
+        if pModel == None:
+            routineParams[pName] = RoutineParam()
+        else:
+            routineParams[pName] = RoutineParam(
+                description=pModel.description, 
+                default=pModel.default, kind=pModel.kind
+            )
+
     routine = Routine(
         name=routineName, description=req.description, params=routineParams, 
         url=req.url, render=req.render, actions=actions, 
@@ -273,7 +280,7 @@ async def add_routine(request: Request, routineName: str, req: AddRoutineRequest
     )
 
     # this patches the routine to check if transforms are valid
-    routine.patch({k:k for k in req.params.keys()})
+    routine.patch({k:k for k in paramNames})
 
     addRoutine(routine, overwrite=overwrite)
 

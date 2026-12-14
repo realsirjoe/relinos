@@ -283,13 +283,14 @@ kindMap: dict[str, Callable[[Any], bool]]  = {
 }
 
 validRoutineParamName = r"[a-zA-Z_][a-zA-Z_0-9]*"
+reRoutineParamRef = r"\|\|" + validRoutineParamName + "(:" + validRoutineParamName + r")?\|\|"
 
 class RoutineParam:
     description: str
     default: str
     kind: str
 
-    def __init__(self, description: str, default: str = "", kind: str = kindStr):
+    def __init__(self, description: str = "", default: str = "", kind: str = kindStr):
         '''
         RoutineParam's give extra info to parameters like description, default or kind. 
         Look at .patch() for more details 
@@ -368,8 +369,31 @@ class Routine:
     def shortHelpMessage(self) -> str:
         return f'{self.name}({",".join([k + ("?" if p.default else "") for k, p in self.params.items()])})'
 
+    @staticmethod
+    def getParamRefs(value: Any) -> list[str]:
+        ''' searches any object recursively for param references e.g. ||paramA:transformX|| '''
+        global reRoutineParamRef
+        try:
+            serializedValue = serialize(value)
+        except:
+            raise APIException(f"Internal Error, could not get param refs for value of type {type(value)}")
+
+        params = set()
+        def walk(value: Any):
+            if isinstance(value, dict):
+                for key, val in value.items(): walk(val)
+            elif isinstance(value, list):
+                for item in value: walk(item)
+            elif isinstance(value, str):
+                for match in list(re.finditer(reRoutineParamRef, value)):
+                    expression = match.group()
+                    paramName = expression.strip("|").split(":")[0]
+                    params.add(paramName)
+        walk(serializedValue)
+        return list(params)
+
     def patch(self, params: dict[str, str]) -> Routine:
-        reParamSubstitute = r"\|\|" + validRoutineParamName + "(:" + validRoutineParamName + r")?\|\|"
+        global reRoutineParamRef
         try:
             serializedRoutine = serialize(self)
         except:
@@ -388,7 +412,7 @@ class Routine:
             elif isinstance(value, str):
                 # this loops twice if same param appears in str twice, though it has already been
                 # replaced so the second time it wont have anything to replace
-                matches = list(re.finditer(reParamSubstitute, value))
+                matches = list(re.finditer(reRoutineParamRef, value))
                 for match in matches:
                     expression = match.group()
                     v = expression.strip("|")
@@ -408,7 +432,7 @@ class Routine:
                         v = transformMap[transform](v)
 
                     # avoids recursive replacement edgecase
-                    if re.search(reParamSubstitute, v):
+                    if re.search(reRoutineParamRef, v):
                         raise APIException(f"param {paramName} has unsupported value '{v}', ||someName|| is unsupported inside values")
                     value = value.replace(expression, v)
             elif value == None:
