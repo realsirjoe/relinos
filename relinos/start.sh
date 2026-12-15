@@ -10,5 +10,5 @@ PID1=$!
 uvicorn relinos.main:app --host 0.0.0.0 --port "${PORT:-8032}" --loop asyncio &
 PID2=$!
 
-trap 'kill -INT $PID1 $PID2 $PID3 2>/dev/null; wait' INT TERM
+trap 'kill -INT $PID1 $PID2 2>/dev/null; wait' INT TERM
 wait
