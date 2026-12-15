@@ -19,6 +19,9 @@ class UnsupportedOS(Exception):
 
 logger = logging.getLogger(__name__)
 
+
+relinosGitDir = Path(__file__).resolve().parent.parent
+
 def getDefaultChromiumLocation() -> tuple[str, Exception|None]:
     osName = platform.system()
 
@@ -57,9 +60,8 @@ def createEnv() -> None:
 
     subprocess.run([sys.executable, "-m", "venv", str(venvPath)], check=True)
 
-    scriptDir = Path(__file__).resolve().parent.parent
     subprocess.run(
-        [str(venvPath / "bin" / "pip"), "install", "-r", str(scriptDir / "requirements.txt")],
+        [str(venvPath / "bin" / "pip"), "install", str(relinosGitDir)],
         check=True,
     )
 
@@ -143,6 +145,7 @@ def installXvfb() -> None:
 def install() -> None:
     print("Installing relinos\n")
     createEnv()
+    shutil.copy2(str(relinosGitDir / "re"), os.path.expanduser("~/.local/bin/re"))
 
     print("Installing Google Chrome")
     try:
