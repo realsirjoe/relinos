@@ -1,4 +1,4 @@
-#!python3
+#!/usr/bin/env python3
 from typing import Any
 import sys
 import subprocess
