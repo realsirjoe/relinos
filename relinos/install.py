@@ -57,8 +57,9 @@ def createEnv() -> None:
 
     subprocess.run([sys.executable, "-m", "venv", str(venvPath)], check=True)
 
+    scriptDir = Path(__file__).resolve().parent.parent
     subprocess.run(
-        [str(venvPath / "bin" / "pip"), "install", "-r", "requirements.txt"],
+        [str(venvPath / "bin" / "pip"), "install", "-r", str(scriptDir / "requirements.txt")],
         check=True,
     )
 
