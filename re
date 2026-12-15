@@ -17,6 +17,7 @@ commands:
     do             Run a routine with parameters and return results
     ls, search     List all extractions and routines 
     cat            Display an extraction or routine
+    addsession     Add a session
     addroutine     Add a routine"""
 
 getUsage = """Usage: relinos get [options...] <url>
@@ -55,6 +56,8 @@ searchUsage = """Usage: relinos ls [options...]
 catUsage = """Usage: relinos cat <name>
  -h, --help                    Print help"""
 
+addSessionUsage = """Usage: relinos addsession"""
+
 addRoutineUsage = """Usage: relinos addroutine [options...] <url>
  -a, --action <type> <v0> <v1> Action to perform
  -c, --cache <duration>        Use cached response if newer than <duration> (e.g. 60m, 24h, 30d)
@@ -78,10 +81,11 @@ cmdDo = "do"
 cmdRm = "rm"
 cmdSearch = "search"
 cmdCat = "cat"
+cmdAddSession = "addsession"
 cmdAddRoutine = "addroutine"
 cmdImport = "import"
 
-cmds = [cmdGet, cmdDo, cmdRm, cmdSearch, cmdCat, cmdAddRoutine, cmdImport]
+cmds = [cmdGet, cmdDo, cmdRm, cmdSearch, cmdCat, cmdAddSession, cmdAddRoutine, cmdImport]
 
 # aliases
 cmdAliases = {
@@ -363,6 +367,12 @@ elif subcommand == cmdCat:
 
     if respBody == None: error(f"relinos cat {name}: no such extraction or routine")
     print(respBody)
+
+elif subcommand == cmdAddSession:
+    url = serverName + "/sessions"
+    req = createRequest("POST", url)
+    respBody, _ = handleRequest(req)
+    print(json.loads(respBody)["sessionID"])
 
 elif subcommand == cmdAddRoutine:
     name = ""
