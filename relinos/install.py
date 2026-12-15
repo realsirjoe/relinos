@@ -139,8 +139,7 @@ def installXvfb() -> None:
 
     subprocess.run(cmd, check=True)
 
-if __name__ == "__main__":
-    os.system('cls' if os.name == 'nt' else 'clear')
+def install() -> None:
     print("Installing relinos\n")
     createEnv()
 
@@ -163,3 +162,6 @@ if __name__ == "__main__":
         print(f"{ANSI_GREEN}Everything is installed {ANSI_CLEAR}")
         print("run: bash relinos/start.sh")
 
+if __name__ == "__main__":
+    os.system('cls' if os.name == 'nt' else 'clear')
+    install()
