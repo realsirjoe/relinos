@@ -176,6 +176,10 @@ async def globalExceptionHandler(request: Request, exc: Exception) -> Response:
 
     return await customExceptionHandler(request, httpExc)
 
+@app.get("/ping")
+async def ping() -> JSONResponse:
+    return None
+
 @app.post("/sessions")
 async def createSession(req: CreateSessionModel|None = None) -> JSONResponse:
     if req and ((req.otpEmail == "") != (req.otpEmailPassword == "")):
