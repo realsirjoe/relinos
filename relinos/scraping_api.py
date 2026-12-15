@@ -126,7 +126,9 @@ def getChrome(displayNumber: str, userDataDir: str) -> Chrome:
     return Chrome(options=options)
 
 class APIException(Exception):
-    pass
+    def __init__(self, message: str, statusCode: int = 400):
+        super().__init__(message)
+        self.statusCode = statusCode
 
 class ScrapingException(Exception):
     pass
@@ -953,7 +955,7 @@ def deleteRoutine(name: str) -> None:
     with routineWriteLock:
         routine, success = getRoutine(name)
         if not success: 
-            raise APIException(f"Routine '{name}' does not exist or could not be fetched")
+            raise APIException(f"Routine '{name}' does not exist or could not be fetched", statusCode=404)
 
         assert isinstance(routine, Routine)
 

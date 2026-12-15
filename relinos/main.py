@@ -168,7 +168,7 @@ async def globalExceptionHandler(request: Request, exc: Exception) -> Response:
     if isinstance(exc, HTTPException):
         httpExc = exc
     elif isinstance(exc, APIException):
-        httpExc = HTTPException(status_code=400, detail=str(exc))
+        httpExc = HTTPException(status_code=exc.statusCode, detail=str(exc))
     elif isinstance(exc, (ScrapingException, ParseException)):
         httpExc = HTTPException(status_code=422, detail=str(exc))
     else:
