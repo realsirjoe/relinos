@@ -269,6 +269,7 @@ if subcommand == cmdGet:
         error(f"Unknown option {p.arg()}")
 
     if body.get("url", None) == None: error(getUsage)
+    if not body["url"].startswith("http"): error(f"Invalid url '{body['url']}'")
 
     req = createRequest("GET", url, jsonData=body)
     respBody, respHeaders = handleRequest(req)
@@ -401,6 +402,7 @@ elif subcommand == cmdAddRoutine:
     url = serverName + "/routines/" + urllib.parse.quote(name)
 
     if body.get("url", None) == None: error(addRoutineUsage)
+    if not body["url"].startswith("http"): error(f"Invalid url '{body['url']}'")
 
     req = createRequest("POST", url, params=params, jsonData=body)
     respBody, _ = handleRequest(req)
