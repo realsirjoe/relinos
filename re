@@ -25,6 +25,7 @@ getUsage = """Usage: relinos get [options...] <url>
  -e, --extraction [name|file.json] Extraction to use for JSON output (prompt if omitted)
  -f, --format <format>             Output format (html, md or json)
  -h, --help                        Get help for commands
+ -p, --proxy                       Proxy to use for request
  -r, --render                      Render the url in a real browser
  -s, --sessionID <id>              Reuse an existing session (cookies, localStorage, indexedDB)
  -u, --url <url>                   To avoid ambiguity the url can be passed as a flag"""
@@ -36,8 +37,13 @@ doUsage = """Usage: relinos do [options...]
  -f, --format <format>             Output format (html, md or json)
  -h, --help                        Get help for commands
  [--p|--param].<name> <value>      Set a routine parameter
+ -p, --proxy                       Proxy to use for request
  -n, --name <name>                 Name of the routine to run 
  -s, --sessionID <id>              Reuse an existing session (cookies, localStorage, indexedDB)"""
+
+rmUsage = """Usage relinos rm <name>
+ -h, --help                    Print help
+"""
 
 searchUsage = """Usage: relinos ls [options...]
  -h, --help                    Print help
@@ -65,11 +71,12 @@ addRoutineUsage = """Usage: relinos addroutine [options...] <url>
 
 cmdGet = "get"
 cmdDo = "do"
+cmdRm = "rm"
 cmdSearch = "search"
 cmdCat = "cat"
 cmdAddRoutine = "addroutine"
 
-cmds = [cmdGet, cmdDo, cmdSearch, cmdCat, cmdAddRoutine]
+cmds = [cmdGet, cmdDo, cmdRm, cmdSearch, cmdCat, cmdAddRoutine]
 
 # aliases
 cmdAliases = {
@@ -191,6 +198,9 @@ def parseGet(p: Parser, body: dict[str, Any]) -> bool:
     elif p.arg() in ["--sessionID", "-s"]:
         p.i += 1
         body["sessionID"] = p.eatParam("--sessionID")
+    elif p.arg() in ["--proxy", "-p"]:
+        p.i += 1
+        body["proxy"] = p.eatParam("--proxy")
     elif p.arg() in ["--url", "-u"]:
         p.i += 1
         body["url"] = p.eatParam("--url")
@@ -231,6 +241,9 @@ def parseDo(p: Parser, body: dict[str, Any]) -> bool:
     elif p.arg() in ["--sessionID", "-s"]:
         p.i += 1
         body["sessionID"] = p.eatParam("--sessionID")
+    elif p.arg() in ["--proxy", "-p"]:
+        p.i += 1
+        body["proxy"] = p.eatParam("--proxy")
     elif p.arg() in ["--extraction", "-e"]:
         p.i += 1
         body["extraction"] = eatExtractionParam(p)
@@ -342,7 +355,7 @@ elif subcommand == cmdCat:
                 except Exception:
                     error("Unknown error")
 
-    if respBody == None: error(f"Could not find name {name}")
+    if respBody == None: error(f"relinos cat {name}: no such extraction or routine")
     print(respBody)
 
 elif subcommand == cmdAddRoutine:
@@ -393,5 +406,34 @@ elif subcommand == cmdAddRoutine:
     respBody, _ = handleRequest(req)
     
     print(respBody)
+elif subcommand == cmdRm:
+    name = None
+    while p.hasMore():
+        if not p.arg().startswith("-"):
+            if name != None: error(rmUsage)
+            name = p.eatParam("name")
+        elif p.arg() in ["--help", "-h"]:
+            error(rmUsage)
+
+    if name == None: error(rmUsage)
+
+    extractionsUrl = serverName + "/extractions/" + urllib.parse.quote(name)
+    routinesUrl = serverName + "/routines/" + urllib.parse.quote(name)
+    respBody = None
+    for url in [extractionsUrl, routinesUrl]:
+        req = createRequest("DELETE", url)
+
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                respBody = resp.read().decode("utf-8")
+                break
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                try:
+                    error(json.loads(e.read().decode("utf-8"))["detail"])
+                except Exception:
+                    error("Unknown error")
+
+    if respBody == None: error(f"relinos rm {name}: no such extraction or routine")
 else: 
     error()
