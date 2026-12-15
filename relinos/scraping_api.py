@@ -676,7 +676,7 @@ def addExtraction(extractionMeta: ExtractionMeta, filename: str, fileData: str =
 def deleteExtraction(name: str) -> None:
     extractionMeta, _, success = getExtraction(name)
     if not success: 
-        raise APIException(f"Extraction '{name}' does not exist or could not be fetched")
+        raise APIException(f"Extraction '{name}' does not exist or could not be fetched", statusCode=404)
 
     assert isinstance(extractionMeta, ExtractionMeta)
 
