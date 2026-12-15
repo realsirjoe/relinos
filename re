@@ -1,4 +1,5 @@
 #!python3
+from typing import Any
 import sys
 import subprocess
 import json
@@ -8,29 +9,80 @@ import urllib.parse
 
 serverName = "http://0.0.0.0:8032" 
 
+rootUsage = """Usage: relinos [-h | --help] <command> [<args>]
+
+commands:
+    get            Fetch a URL, perform actions, and return results ( default )
+    do             Run a routine with parameters and return results
+    ls, search     List all extractions and routines 
+    cat            Display an extraction or routine
+    addroutine     Add a routine"""
+
 getUsage = """Usage: relinos get [options...] <url>
- -a, --action <type> <v0> <v1> Action to perform
- -c, --cache <duration>        Use cached request if more recent than duration (e.g. 60m, 24h, 30d, 99y, ...)
- -d, --debug                   Debug mode 
- -e, --extraction              XPathschema to use for json format 
- -f, --format <format>         html, md or json 
- -r, --render                  Render the url in a real browser
- -s, --sessionID <sessionID>   Continue with existing session cookies, localStorage and indexedDB"""
+ -a, --action <type> <v0> <v1>     Action to perform
+ -c, --cache <duration>            Use cached response if newer than <duration> (e.g. 60m, 24h, 30d)
+ -d, --debug                       Enable debug mode 
+ -e, --extraction [name|file.json] Extraction to use for JSON output (prompt if omitted)
+ -f, --format <format>             Output format (html, md or json)
+ -h, --help                        Get help for commands
+ -r, --render                      Render the url in a real browser
+ -s, --sessionID <id>              Reuse an existing session (cookies, localStorage, indexedDB)
+ -u, --url <url>                   To avoid ambiguity the url can be passed as a flag"""
 
 doUsage = """Usage: relinos do [options...]
- -c, --cache <duration>        Use cached request if more recent than duration (e.g. 60m, 24h, 30d, 99y, ...)
- -d, --debug                   Debug mode
- -e, --extraction              XPathschema to use for json format
- -f, --format <format>         html, md or json
- --param.<name> <value>        Set a param of routine
- -n, --name <name>             Specify the routine to perform
- -s, --sessionID <sessionID>   Continue with existing session cookies, localStorage and indexedDB"""
+ -c, --cache <duration>            Use cached response if newer than <duration> (e.g. 60m, 24h, 30d)
+ -d, --debug                       Enable debug mode 
+ -e, --extraction [name|file.json] Extraction to use for JSON output (prompt if omitted)
+ -f, --format <format>             Output format (html, md or json)
+ -h, --help                        Get help for commands
+ [--p|--param].<name> <value>      Set a routine parameter
+ -n, --name <name>                 Name of the routine to run 
+ -s, --sessionID <id>              Reuse an existing session (cookies, localStorage, indexedDB)"""
+
+searchUsage = """Usage: relinos ls [options...]
+ -h, --help                    Print help
+ -l                            List extractions and routines in the long format
+ -q, --query <term>            Search query
+"""
+
+catUsage = """Usage: relinos cat <name>
+ -h, --help                    Print help
+"""
+
+addRoutineUsage = """Usage: relinos addroutine [options...] <url>
+ -a, --action <type> <v0> <v1> Action to perform
+ -c, --cache <duration>        Use cached response if newer than <duration> (e.g. 60m, 24h, 30d)
+ -d, --debug                   Enable debug mode 
+ -e, --extraction <name>       Extraction to use for JSON output
+ --force                       Overwrite existing routine
+ -f, --format <format>         Output format (html, md or json)
+ -h, --help                    Get help for commands
+ --param.<name>.<key> <value>  Param options e.g. --param.<name>.description "Custom description"
+ -n, --name                    Routine name
+ -r, --render                  Render the url in a real browser
+ -s, --sessionID <id>          Reuse an existing session (cookies, localStorage, indexedDB)
+ -u, --url <url>               To avoid ambiguity the url can be passed as flag"""
+
+cmdGet = "get"
+cmdDo = "do"
+cmdSearch = "search"
+cmdCat = "cat"
+cmdAddRoutine = "addroutine"
+
+cmds = [cmdGet, cmdDo, cmdSearch, cmdCat, cmdAddRoutine]
+
+# aliases
+cmdAliases = {
+    "ls": cmdSearch
+}
+
+defaultCmd = cmdGet
 
 def error(text=getUsage):
     print(text)
     sys.exit(1)
 
-def getOpenCommand():
+def getOpenCommand() -> str:
     if sys.platform == "darwin":
         return "open"
     elif sys.platform.startswith("linux"):
@@ -43,169 +95,216 @@ class Parser:
         self.i = 0
         self.args = args
 
+    def hasMore(self):
+        return self.i < len(self.args)
+
     def arg(self):
         return self.args[self.i]
 
-    def eatParam(self, optionName):
-        if self.i >= len(self.args) or self.arg().startswith("-"): 
+    def eatParam(self, optionName) -> str:
+        if not self.hasMore() or self.arg().startswith("-"): 
             error(f"option {optionName}: requires parameter")
 
         arg = self.arg()
         self.i += 1
         return arg
 
+def createRequest(method: str, url: str, params: dict[str, str]|None = None, rawBody: str|None = None, jsonData: dict[str, Any]|None = None) -> urllib.request.Request: 
+    headers = {"Content-Type": "application/json"}
+    if params:
+        url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
+
+    data = None
+    if rawBody is not None:
+        data = rawBody.encode("utf-8")
+    elif jsonData is not None:
+        data = json.dumps(jsonData).encode("utf-8")
+
+    return urllib.request.Request(url,data=data,headers=headers,method=method)
+
+def handleRequest(req: urllib.request.Request):
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            respBody = resp.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        try:
+            error(json.loads(e.read().decode("utf-8"))["detail"])
+        except Exception:
+            error("Unknown error")
+    
+    return respBody, resp.headers
+
 openCommand = getOpenCommand()
 
-args = sys.argv[1:]
-if len(args) == 0: error()
-
-p = Parser(args)
+p = Parser(sys.argv[1:])
+if not p.hasMore() or p.arg() in ["-h", "--help"]: error(rootUsage)
 
 subcommand = p.arg()
-if subcommand not in ["get", "do", "ls", "search"]:
-    # 'get' is the default command
-    subcommand = "get"
+if subcommand in cmdAliases: 
+    subcommand = cmdAliases[subcommand]
+
+if subcommand not in cmds:
+    subcommand = defaultCmd
 else:
     p.i += 1
 
-if subcommand == "get":
+def eatExtractionParam(p: Parser) -> str | dict[str, Any]:
+    if p.hasMore() and not p.arg().startswith("-"):
+        extraction = p.eatParam("--extraction")
+        if extraction.endswith(".json"):
+            try:
+                with open(extraction) as f:
+                    rawExtraction = f.read()
+                    try:
+                        extraction = json.loads(rawExtraction)
+                    except json.JSONDecodeError:
+                        error(f"Invalid xpathschema {rawExtraction}")
+            except OSError:
+                error(f"Cannot read extraction file '{extraction}'")
+        return extraction
+    else:
+        print("Enter your extraction (press Ctrl+D to finish):")
+        rawExtraction = sys.stdin.read()
+        try:
+            return json.loads(rawExtraction)
+        except json.JSONDecodeError:
+            error(f"Invalid xpathschema {rawExtraction}")
+
+def parseGet(p: Parser, body: dict[str, Any]) -> bool:
+    if not p.arg().startswith("-"):
+        body["url"] = p.eatParam("url")
+    elif p.arg() in ["--help", "-h"]:
+        p.i += 1
+        error(getUsage)
+    elif p.arg() in ["--render", "-r"]:
+        p.i += 1
+        body["render"] = True
+    elif p.arg() in ["--debug", "-d"]:
+        p.i += 1
+        body["debug"] = True
+    elif p.arg() in ["--format", "-f"]:
+        p.i += 1
+        body["format"] = p.eatParam("--format")
+    elif p.arg() in ["--cache", "-c"]:
+        p.i += 1
+        body["cache"] = p.eatParam("--cache")
+    elif p.arg() in ["--sessionID", "-s"]:
+        p.i += 1
+        body["sessionID"] = p.eatParam("--sessionID")
+    elif p.arg() in ["--url", "-u"]:
+        p.i += 1
+        body["url"] = p.eatParam("--url")
+    elif p.arg() in ["--extraction", "-e"]:
+        p.i += 1
+        body["extraction"] = eatExtractionParam(p)
+    elif p.arg() in ["--action", "-a"]:
+        if "actions" not in body: body["actions"] = []
+        p.i += 1
+        actionArr = [p.eatParam("--action")]
+        for _ in range(2):
+            #NOTE would miss if a action param is a negative number
+            if p.hasMore() and not p.arg().startswith("-"):
+                actionArr.append(p.arg())
+                p.i += 1
+            else:
+                actionArr.append("")
+        body["actions"].append(actionArr)
+    else:
+        return False
+    return True
+
+def parseDo(p: Parser, body: dict[str, Any]) -> bool:
+    if p.arg() in ["--help", "-h"]:
+        error(doUsage)
+    elif p.arg() in ["--name", "-n"]:
+        p.i += 1
+        body["name"] = p.eatParam("--name")
+    elif p.arg() in ["--cache", "-c"]:
+        p.i += 1
+        body["cache"] = p.eatParam("--cache")
+    elif p.arg() in ["--format", "-f"]:
+        p.i += 1
+        body["format"] = p.eatParam("--format")
+    elif p.arg() in ["--debug", "-d"]:
+        p.i += 1
+        body["debug"] = True 
+    elif p.arg() in ["--sessionID", "-s"]:
+        p.i += 1
+        body["sessionID"] = p.eatParam("--sessionID")
+    elif p.arg() in ["--extraction", "-e"]:
+        p.i += 1
+        body["extraction"] = eatExtractionParam(p)
+    elif p.arg().startswith("--param.") or p.arg().startswith("--p."): 
+        if "params" not in body: body["params"] = {}
+        arg = p.arg()
+        paramKey = arg.removeprefix("--param.").removeprefix("--p.")
+        if not paramKey: error("Parameter name cannot be empty")
+        p.i += 1
+        paramValue = p.eatParam(arg)
+        body["params"][paramKey] = paramValue
+    else:
+        return False
+    return True
+
+if subcommand == cmdGet:
     url = serverName + "/" + subcommand
     body = {}
-    body["url"] = p.eatParam("url") 
 
-    while p.i < len(p.args):
-        if p.arg() in ["--render", "-r"]:
-            p.i += 1
-            body["render"] = True
-        elif p.arg() in ["--debug", "-d"]:
-            p.i += 1
-            body["debug"] = True
-        elif p.arg() in ["--format", "-f"]:
-            p.i += 1
-            body["format"] = p.eatParam("--format")
-        elif p.arg() in ["--cache", "-c"]:
-            p.i += 1
-            body["cache"] = p.eatParam("--cache")
-        elif p.arg() in ["--sessionID", "-s"]:
-            p.i += 1
-            body["sessionID"] = p.eatParam("--sessionID")
-        elif p.arg() in ["--extraction", "-e"]:
-            p.i += 1
-            body["extraction"] = p.eatParam("--extraction")
-        elif p.arg() in ["--action", "-a"]:
-            if "actions" not in body: body["actions"] = []
-            p.i += 1
-            actionArr = [p.eatParam("--action")]
-            for _ in range(2):
-                if p.i < len(p.args) and not p.arg().startswith("--"):
-                    actionArr.append(p.arg())
-                    p.i += 1
-                else:
-                    actionArr.append("")
-            body["actions"].append(actionArr)
-        else:
-            error(f"Unknown option {p.arg()}")
+    while p.hasMore():
+        didParse = parseGet(p, body)
+        if didParse: continue
+        error(f"Unknown option {p.arg()}")
 
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="GET"
-    )
+    if body.get("url", None) == None: error(getUsage)
 
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            respBody = resp.read().decode("utf-8")
-    except urllib.error.HTTPError as e:
-        try:
-            error(json.loads(e.read().decode("utf-8"))["detail"])
-        except Exception:
-            error("Unknown error")
-    
+    req = createRequest("GET", url, jsonData=body)
+    respBody, respHeaders = handleRequest(req)
     print(respBody)
+
     if body.get("debug"):
-        debugUrl = resp.headers.get("x-debug-url")
-        if debugUrl: subprocess.run([openCommand, debugUrl])
-elif subcommand == "do":
+        debugUrl = respHeaders.get("x-debug-url")
+        if debugUrl: subprocess.run([openCommand, debugUrl], check=True)
+
+elif subcommand == cmdDo:
     url = serverName + "/" + subcommand
-    if p.i >= len(p.args): error(doUsage)
+    if not p.hasMore(): error(doUsage)
 
     body = {}
-    while p.i < len(p.args):
-        if p.arg() in ["--name", "-n"]:
-            p.i += 1
-            body["name"] = p.eatParam("--name")
-        elif p.arg() in ["--cache", "-c"]:
-            p.i += 1
-            body["cache"] = p.eatParam("--cache")
-        elif p.arg() in ["--format", "-f"]:
-            p.i += 1
-            body["format"] = p.eatParam("--format")
-        elif p.arg() in ["--debug", "-d"]:
-            p.i += 1
-            body["debug"] = True 
-        elif p.arg() in ["--sessionID", "-s"]:
-            p.i += 1
-            body["sessionID"] = p.eatParam("--sessionID")
-        elif p.arg() in ["--extraction", "-e"]:
-            p.i += 1
-            body["extraction"] = p.eatParam("--extraction")
-        elif p.arg().startswith("--param") or p.arg().startswith("--p"): 
-            if "params" not in body: body["params"] = {}
-            arg = p.arg()
-            paramKey = arg.removeprefix("--param.")
-            paramKey = paramKey.removeprefix("--p.")
-            p.i += 1
-            paramValue = p.eatParam(arg)
-            body["params"][paramKey] = paramValue
-        else:
-            error(f"Unknown option {p.arg()}")
+    while p.hasMore():
+        didParse = parseDo(p, body)
+        if didParse: continue
+        error(f"Unknown option {p.arg()}")
 
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="GET"
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            respBody = resp.read().decode("utf-8")
-    except urllib.error.HTTPError as e:
-        try:
-            error(json.loads(e.read().decode("utf-8"))["detail"])
-        except Exception:
-            error("Unknown error")
-    
+    if not body.get("name"): error("Specify routine name with --name")
+
+    req = createRequest("GET", url, jsonData=body)
+    respBody, respHeaders = handleRequest(req)
     print(respBody)
-elif subcommand in ["ls", "search"]:
+    
+    if body.get("debug"):
+        debugUrl = respHeaders.get("x-debug-url")
+        if debugUrl: subprocess.run([openCommand, debugUrl], check=True)
+
+elif subcommand == cmdSearch:
     url = serverName + "/" + "search"
     params = {}
 
     longFormat = False
-    while p.i < len(p.args):
-        if p.arg() in ["--query", "-q"]:
+    while p.hasMore():
+        if p.arg() in ["--help", "-h"]:
+            p.i += 1
+            error(searchUsage)
+        elif p.arg() in ["--query", "-q"]:
             p.i += 1
             params["q"] = p.eatParam("--query")
-        if p.arg() in ["-l"]:
+        elif p.arg() in ["-l"]:
             p.i += 1
             longFormat = True
         else:
             error(f"Unknown option {p.arg()}")
 
-    queryString = urllib.parse.urlencode(params)
-    req = urllib.request.Request(
-        url + "?" + queryString,
-        headers={"Content-Type": "application/json"},
-        method="GET"
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            respBody = resp.read().decode("utf-8")
-    except urllib.error.HTTPError as e:
-        try:
-            error(json.loads(e.read().decode("utf-8"))["detail"])
-        except Exception:
-            error("Unknown error")
+    req = createRequest("GET", url, params=params)
+    respBody, respHeaders = handleRequest(req)
 
     data = json.loads(respBody)
     if longFormat:
@@ -215,5 +314,84 @@ elif subcommand in ["ls", "search"]:
         for item in data:
             print(item["name"])
 
+elif subcommand == cmdCat:
+    name = None
+    while p.hasMore():
+        if not p.arg().startswith("-"):
+            if name != None: error(catUsage)
+            name = p.eatParam("name")
+        elif p.arg() in ["--help", "-h"]:
+            error(catUsage)
+
+    if name == None: error(catUsage)
+
+    extractionsUrl = serverName + "/extractions/" + urllib.parse.quote(name)
+    routinesUrl = serverName + "/routines/" + urllib.parse.quote(name)
+    respBody = None
+    for url in [extractionsUrl, routinesUrl]:
+        req = createRequest("GET", url)
+
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                respBody = resp.read().decode("utf-8")
+                break
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                try:
+                    error(json.loads(e.read().decode("utf-8"))["detail"])
+                except Exception:
+                    error("Unknown error")
+
+    if respBody == None: error(f"Could not find name {name}")
+    print(respBody)
+
+elif subcommand == cmdAddRoutine:
+    name = ""
+    body = {}
+    params = {}
+
+    while p.hasMore():
+        if p.arg() in ["-h", "--help"]:
+            p.i += 1
+            error(addRoutineUsage)
+
+        didParse = parseGet(p, body)
+        if didParse: continue
+        
+        if p.arg() in ["-n", "--name"]:
+            p.i += 1
+            name = p.eatParam("--name")
+        elif p.arg() in ["--force"]:
+            p.i += 1
+            params["overwrite"] = True
+        elif p.arg().startswith("--p.") or p.arg().startswith("--param."):
+            if "params" not in body: body["params"] = {}
+            arg = p.arg()
+            paramComponents = arg.split(".")
+            if len(paramComponents) != 3 or not paramComponents[1] or not paramComponents[2]: 
+                error(f"Invalid param '{arg}'")
+
+            paramName = paramComponents[1]
+            if paramName not in body["params"]: body["params"][paramName] = {}
+
+            paramKey = paramComponents[2]
+            if paramKey not in ["description", "default", "kind"]:
+                error(f"Invalid param '{arg}'")
+
+            p.i += 1
+            paramValue = p.eatParam(arg)
+            body["params"][paramName][paramKey] = paramValue
+        else:
+            error(f"Unknown option {p.arg()}")
+
+    if name == "": error("Missing name specify --name")
+    url = serverName + "/routines/" + urllib.parse.quote(name)
+
+    if body.get("url", None) == None: error(addRoutineUsage)
+
+    req = createRequest("POST", url, params=params, jsonData=body)
+    respBody, _ = handleRequest(req)
+    
+    print(respBody)
 else: 
     error()
