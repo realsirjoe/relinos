@@ -273,6 +273,9 @@ async def add_routine(request: Request, routineName: str, req: AddRoutineRequest
                 default=pModel.default, kind=pModel.kind
             )
 
+    if not isinstance(req.extraction, str):
+        raise APIException("Routines cannot contain inline extractions. Create the extraction first and reference it by name.")
+
     routine = Routine(
         name=routineName, description=req.description, params=routineParams, 
         url=req.url, render=req.render, actions=actions, 
