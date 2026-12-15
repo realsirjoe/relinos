@@ -9,5 +9,19 @@ relinos = ["data/*", "extensions/*", "start.sh"]
 
 [project]
 name = "relinos"
-version = "0.8.14"
+version = "0.8.15"
 description = "Self hosted scraping api"
+
+dependencies = [
+    "cryptography==50.0.2",
+    "curl-cffi==0.15.0",
+    "cssselect==1.4.0",
+    "fastapi==0.136.3",
+    "lxml==6.1.1",
+    "markdownify==1.2.2",
+    "pillow==12.2.0",
+    "pydantic==2.13.4",
+    "pydoll-python @ git+https://github.com/realsirjoe/pydoll.git@e4ba8c8cf269728f6ebc07b44a723b95eb3a8089",
+    "requests==2.34.2",
+    "uvicorn==0.48.0",
+]
