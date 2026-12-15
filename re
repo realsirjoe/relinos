@@ -3,6 +3,7 @@ from typing import Any
 import sys
 import subprocess
 import json
+from pathlib import Path
 import urllib.request
 import urllib.error
 import urllib.parse
@@ -52,8 +53,7 @@ searchUsage = """Usage: relinos ls [options...]
 """
 
 catUsage = """Usage: relinos cat <name>
- -h, --help                    Print help
-"""
+ -h, --help                    Print help"""
 
 addRoutineUsage = """Usage: relinos addroutine [options...] <url>
  -a, --action <type> <v0> <v1> Action to perform
@@ -69,14 +69,19 @@ addRoutineUsage = """Usage: relinos addroutine [options...] <url>
  -s, --sessionID <id>          Reuse an existing session (cookies, localStorage, indexedDB)
  -u, --url <url>               To avoid ambiguity the url can be passed as flag"""
 
+importUsage = """Usage: relinos import [options...] <url|file|->
+ -h, --help                    Print help
+ -f                            Overwrite existing data"""
+
 cmdGet = "get"
 cmdDo = "do"
 cmdRm = "rm"
 cmdSearch = "search"
 cmdCat = "cat"
 cmdAddRoutine = "addroutine"
+cmdImport = "import"
 
-cmds = [cmdGet, cmdDo, cmdRm, cmdSearch, cmdCat, cmdAddRoutine]
+cmds = [cmdGet, cmdDo, cmdRm, cmdSearch, cmdCat, cmdAddRoutine, cmdImport]
 
 # aliases
 cmdAliases = {
@@ -437,5 +442,39 @@ elif subcommand == cmdRm:
                     error("Unknown error")
 
     if respBody == None: error(f"relinos rm {name}: no such extraction or routine")
+elif subcommand == cmdImport:
+    url = serverName + "/import"
+    params = {}
+    while p.hasMore():
+        if p.arg() in ["--help", "-h"]:
+            p.i += 1
+            error(importUsage)
+        elif p.arg() in ["-f"]:
+            p.i += 1
+            params["overwrite"] = True
+        else: break
+
+    rawBody = None
+
+    pipeContent = sys.stdin.read().strip() if not sys.stdin.isatty() else None
+    if pipeContent:
+        rawBody = pipeContent
+    else:
+        objRef = p.eatParam("reference")
+        if objRef.startswith("http://") or objRef.startswith("https://"):
+            req = createRequest("GET", objRef)
+            rawBody, _ = handleRequest(req)
+        else:
+            if not Path(objRef).exists(): error(f"relinos import: '{objRef}' does not exist")
+            if not Path(objRef).is_file(): error(f"relinos import: '{objRef}' is not a file")
+            with open(objRef, encoding="utf-8") as f: rawBody = f.read()
+
+    try:
+        body = json.loads(rawBody)
+    except json.JSONDecodeError:
+        error(f"Cannot import '{rawBody[:97]}{'...' if len(rawBody) > 97 else ''}'")
+
+    req = createRequest("POST", url, params=params, jsonData=body)
+    _, _ = handleRequest(req)
 else: 
     error()
