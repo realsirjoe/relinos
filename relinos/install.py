@@ -21,6 +21,9 @@ logger = logging.getLogger(__name__)
 
 
 relinosGitDir = Path(__file__).resolve().parent.parent
+# basic protection for moving install.py accidentally
+if not (relinosGitDir / "pyproject.toml").is_file():
+    raise RuntimeError("Could not locate Relinos project directory")
 
 def getDefaultChromiumLocation() -> tuple[str, Exception|None]:
     osName = platform.system()
@@ -142,10 +145,26 @@ def installXvfb() -> None:
 
     subprocess.run(cmd, check=True)
 
+def installCLI() -> None:
+    binDir = Path.home() / ".local" / "bin"
+    binDir.mkdir(parents=True, exist_ok=True)
+
+    shutil.copy2(str(relinosGitDir / "re"), str(binDir / "relinos"))
+
+    binSymlink = binDir / "re"
+    if binSymlink.is_symlink():
+        binSymlink.unlink()
+    elif binSymlink.exists():
+        raise FileExistsError(f"File exists at {binSymlink}, delete it manually and run install.py again")
+
+    os.symlink("relinos", binSymlink)
+
 def install() -> None:
     print("Installing relinos\n")
     createEnv()
-    shutil.copy2(str(relinosGitDir / "re"), os.path.expanduser("~/.local/bin/re"))
+
+    print("Installing CLI")
+    installCLI()
 
     print("Installing Google Chrome")
     try:
