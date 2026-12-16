@@ -35,12 +35,12 @@ def getDefaultChromiumLocation() -> tuple[str, Exception|None]:
             r'C:\Program Files (x86)\Google\Chrome\Application\chrome.exe',
         ],
         'Linux': [
-            str(Path.home) + '/.relinos/chrome/chrome',
+            str(Path.home()) + '/.relinos/chrome/chrome',
             '/usr/bin/google-chrome',
             '/usr/bin/google-chrome-stable',
         ],
         'Darwin': [
-            str(Path.home) + '/.relinos/chrome/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
+            str(Path.home()) + '/.relinos/chrome/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
             '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
         ],
     }
