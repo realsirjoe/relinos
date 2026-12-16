@@ -7,8 +7,16 @@ from pathlib import Path
 import urllib.request
 import urllib.error
 import urllib.parse
+from time import sleep, monotonic
 
-serverName = "http://0.0.0.0:8032" 
+#TODO possibly improve config parsing
+port = subprocess.check_output(["bash", "-c", 'source "$HOME/.relinos/config"; echo "$PORT"'], text=True).strip()
+if not port: port = "8032"
+browserWorkerPort = subprocess.check_output(["bash", "-c", 'source "$HOME/.relinos/config"; echo "$BROWSER_WORKER_PORT"'], text=True).strip()
+if not browserWorkerPort: browserWorkerPort = "18765"
+
+serverName = f"http://127.0.0.1:{port}" 
+workerName = f"http://127.0.0.1:{browserWorkerPort}"
 
 rootUsage = """Usage: relinos [-h | --help] <command> [<args>]
 
@@ -150,6 +158,43 @@ def handleRequest(req: urllib.request.Request):
     
     return respBody, resp.headers
 
+def startDaemon():
+    ''' If the daemon is not already running it starts it '''
+    maxStartupTime = 20
+    req = createRequest("GET", serverName + "/ping")
+    try:
+        with urllib.request.urlopen(req, timeout=1) as resp: resp.read()
+        return
+    except Exception:
+        pass
+
+    startScript = subprocess.check_output(
+        [sys.executable, "-c", "import relinos, pathlib; print(pathlib.Path(relinos.__file__).parent / 'start.sh')"],
+        text=True
+    ).strip()
+
+    subprocess.Popen(
+        ["bash", startScript],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        stdin=subprocess.DEVNULL,
+        start_new_session=True
+    )
+
+    req2 = createRequest("GET", workerName + "/ping")
+    st = monotonic()
+    while (monotonic() - st) < maxStartupTime:
+        try:
+            with urllib.request.urlopen(req, timeout=1) as resp: resp.read()
+            with urllib.request.urlopen(req2, timeout=1) as resp: resp.read()
+            return 
+        except Exception:
+            pass
+
+        sleep(0.5)
+    error("Could not start relinos daemon, unknown error. Report an issue at https://github.com/realsirjoe/relinos")
+
+startDaemon()
 openCommand = getOpenCommand()
 
 p = Parser(sys.argv[1:])

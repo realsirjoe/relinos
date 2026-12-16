@@ -21,6 +21,7 @@ import time
 import pydoll.exceptions
 from pydantic import BaseModel
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 
 from relinos.config import browserWorkerPort, browserPoolSize
 from relinos.scraping_api import BrowserManager, APIException, ScrapingException, getUserDebugDir, registerBrowser, Action, ActionLoop, browserOSX, browserLinuxXVFB, loadStorage, saveStorage
@@ -204,6 +205,10 @@ async def prepareRequest(clearContext: bool = True, browserNr: int = -1) -> Asyn
             await releaseBrowser(browser, browserNr)
 
 app = FastAPI(lifespan=lifespan, docs_url=None,redoc_url=None,openapi_url=None)
+
+@app.get("/ping")
+async def ping() -> JSONResponse:
+    return None
 
 @app.get("/browser")
 async def request(req: BrowserRequestModel) -> Response:

@@ -9,7 +9,7 @@ relinos = ["data/*", "extensions/*", "start.sh"]
 
 [project]
 name = "relinos"
-version = "0.8.19"
+version = "0.8.20"
 description = "Self hosted scraping api"
 
 dependencies = [
