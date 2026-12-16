@@ -80,7 +80,8 @@ def installChrome() -> None:
             "x86_64": "mac-x64", "amd64": "mac-x64",
         },
         "linux": {
-            "x86_64": "linux64", "amd64": "linux64",
+            "arm64": "linux-arm64", "aarch64": "linux-arm64",
+            "x86_64": "linux64", "amd64": "linux64", 
         },
         "windows": {
             "x86_64": "win64", "amd64": "win64",
