@@ -118,6 +118,8 @@ def getChrome(displayNumber: str, userDataDir: str) -> Chrome:
     args.append(f"--load-extension={proxyExtension}")
 
     if displayNumber: 
+        # Flag is used on a linux gui to use X11 for xvfb instead of wayland
+        args.append(f'--ozone-platform=x11') 
         args.append(f'--display={displayNumber}')
 
     for arg in args:
