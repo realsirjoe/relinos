@@ -53,14 +53,12 @@ doUsage = """Usage: relinos do [options...]
  -s, --sessionID <id>              Reuse an existing session (cookies, localStorage, indexedDB)"""
 
 rmUsage = """Usage relinos rm <name>
- -h, --help                    Print help
-"""
+ -h, --help                    Print help"""
 
 searchUsage = """Usage: relinos ls [options...]
  -h, --help                    Print help
  -l                            List extractions and routines in the long format
- -q, --query <term>            Search query
-"""
+ -q, --query <term>            Search query"""
 
 catUsage = """Usage: relinos cat <name>
  -h, --help                    Print help"""
@@ -80,8 +78,6 @@ addRoutineUsage = """Usage: relinos addroutine <name> <url> [options...]
  -s, --sessionID <id>          Reuse an existing session (cookies, localStorage, indexedDB)"""
 
 addExtractionUsage = """Usage: relinos addextraction <name> <url> [options...]
-
-Options:
  -a, --action <type> <v0> <v1>  Action to perform
  -c, --cache <duration>         Use cached response if newer than <duration> (e.g. 60m, 24h, 30d)
  -d, --debug                    Enable debug mode
@@ -93,7 +89,7 @@ Options:
  [--p|--param].<name> <value>   Set a routine parameter
  -p, --proxy                    Proxy to use for request
  -r, --render                   Render the URL in a real browser
- -s, --sessionID <id>           Reuse an existing session
+ -s, --sessionID <id>           Reuse an existing session"""
 
 importUsage = """Usage: relinos import [options...] <url|file|->
  -h, --help                    Print help
