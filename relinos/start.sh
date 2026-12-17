@@ -3,7 +3,7 @@
 set -m
 source ~/.relinos/env/bin/activate
 
-export $(cat ~/.relinos/config | xargs)
+[ -f ~/.relinos/config ] && export $(cat ~/.relinos/config | xargs)
 
 uvicorn relinos.browser_worker:app --host 127.0.0.1 --port "${BROWSER_WORKER_PORT:-18765}" --loop asyncio &
 PID1=$!

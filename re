@@ -9,11 +9,13 @@ import urllib.error
 import urllib.parse
 from time import sleep, monotonic
 
-#TODO possibly improve config parsing
-port = subprocess.check_output(["bash", "-c", 'source "$HOME/.relinos/config"; echo "$PORT"'], text=True).strip()
-if not port: port = "8032"
-browserWorkerPort = subprocess.check_output(["bash", "-c", 'source "$HOME/.relinos/config"; echo "$BROWSER_WORKER_PORT"'], text=True).strip()
-if not browserWorkerPort: browserWorkerPort = "18765"
+port, browserWorkerPort = subprocess.check_output(
+    ["bash", "-c", '''
+        [ -f "$HOME/.relinos/config" ] && source "$HOME/.relinos/config"
+        echo "${PORT:-8032} ${BROWSER_WORKER_PORT:-18765}"
+    '''],
+    text=True
+).split()
 
 serverName = f"http://127.0.0.1:{port}" 
 workerName = f"http://127.0.0.1:{browserWorkerPort}"
