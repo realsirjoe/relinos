@@ -68,7 +68,7 @@ catUsage = """Usage: relinos cat <name>
 
 addSessionUsage = """Usage: relinos addsession"""
 
-addRoutineUsage = """Usage: relinos addroutine [options...] <url>
+addRoutineUsage = """Usage: relinos addroutine <name> [options...] <url>
  -a, --action <type> <v0> <v1> Action to perform
  -c, --cache <duration>        Use cached response if newer than <duration> (e.g. 60m, 24h, 30d)
  -d, --debug                   Enable debug mode 
@@ -77,10 +77,26 @@ addRoutineUsage = """Usage: relinos addroutine [options...] <url>
  -f, --format <format>         Output format (html, md or json)
  -h, --help                    Get help for commands
  --param.<name>.<key> <value>  Param options e.g. --param.<name>.description "Custom description"
- -n, --name                    Routine name
  -r, --render                  Render the url in a real browser
  -s, --sessionID <id>          Reuse an existing session (cookies, localStorage, indexedDB)
  -u, --url <url>               To avoid ambiguity the url can be passed as flag"""
+
+addExtractionUsage = """Usage: relinos addextraction <name> [options...]
+
+Options:
+ -a, --action <type> <v0> <v1>  Action to perform
+ -c, --cache <duration>         Use cached response if newer than <duration> (e.g. 60m, 24h, 30d)
+ -d, --debug                    Enable debug mode
+ -e, --extraction <file>        Extraction to use for JSON output
+ --force                        Overwrite an existing extraction
+ -f, --format <format>          Output format (html, md or json)
+ -h, --help                     Print help
+ -n, --name                     Routine name
+ [--p|--param].<name> <value>   Set a routine parameter
+ -p, --proxy                    Proxy to use for request
+ -r, --render                   Render the URL in a real browser
+ -s, --sessionID <id>           Reuse an existing session
+ -u, --url <url>                URL to use (can also be positional)"""
 
 importUsage = """Usage: relinos import [options...] <url|file|->
  -h, --help                    Print help
@@ -93,9 +109,10 @@ cmdSearch = "search"
 cmdCat = "cat"
 cmdAddSession = "addsession"
 cmdAddRoutine = "addroutine"
+cmdAddExtraction = "addextraction"
 cmdImport = "import"
 
-cmds = [cmdGet, cmdDo, cmdRm, cmdSearch, cmdCat, cmdAddSession, cmdAddRoutine, cmdImport]
+cmds = [cmdGet, cmdDo, cmdRm, cmdSearch, cmdCat, cmdAddSession, cmdAddRoutine, cmdAddExtraction, cmdImport]
 
 # aliases
 cmdAliases = {
@@ -422,7 +439,10 @@ elif subcommand == cmdAddSession:
     print(json.loads(respBody)["sessionID"])
 
 elif subcommand == cmdAddRoutine:
-    name = ""
+    if p.hasMore() and p.arg() in ["-h", "--help"]:
+        error(addRoutineUsage)
+
+    name = p.eatParam("name")
     body = {}
     params = {}
 
@@ -430,14 +450,12 @@ elif subcommand == cmdAddRoutine:
         if p.arg() in ["-h", "--help"]:
             p.i += 1
             error(addRoutineUsage)
+            continue
 
         didParse = parseGet(p, body)
         if didParse: continue
         
-        if p.arg() in ["-n", "--name"]:
-            p.i += 1
-            name = p.eatParam("--name")
-        elif p.arg() in ["--force"]:
+        if p.arg() in ["--force"]:
             p.i += 1
             params["overwrite"] = True
         elif p.arg().startswith("--p.") or p.arg().startswith("--param."):
@@ -460,7 +478,6 @@ elif subcommand == cmdAddRoutine:
         else:
             error(f"Unknown option {p.arg()}")
 
-    if name == "": error("Missing name specify --name")
     url = serverName + "/routines/" + urllib.parse.quote(name)
 
     if body.get("url", None) == None: error(addRoutineUsage)
@@ -470,6 +487,42 @@ elif subcommand == cmdAddRoutine:
     respBody, _ = handleRequest(req)
     
     print(respBody)
+
+elif subcommand == cmdAddExtraction:
+    if p.hasMore() and p.arg() in ["-h", "--help"]:
+        error(addExtractionUsage)
+
+    name = p.eatParam("name")
+    body = {}
+    params = {}
+
+    while p.hasMore():
+        if p.arg() in ["-h", "--help"]:
+            error(addExtractionUsage)
+            continue 
+
+        didParse = parseGet(p, body)
+        if didParse: continue
+        didParse = parseDo(p, body)
+        if didParse: continue
+        
+        if p.arg() in ["--force"]:
+            p.i += 1
+            params["overwrite"] = True
+        else:
+            error(f"Unknown option {p.arg()}")
+
+    url = serverName + "/extractions/" + urllib.parse.quote(name)
+    if not "extraction" in body: error("--extraction required")
+    if isinstance(body["extraction"], str): 
+        error("Extraction references are invalid for addextraction, reference file or write extraction in prompt")
+
+    if "name" in body and "url" in body:
+        error("Either use valid 'do' params or valid 'get' params")
+
+    req = createRequest("POST", url, params=params, jsonData=body)
+    respBody, _ = handleRequest(req)
+
 elif subcommand == cmdRm:
     name = None
     while p.hasMore():
