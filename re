@@ -30,7 +30,7 @@ commands:
     addsession     Add a session
     addroutine     Add a routine"""
 
-getUsage = """Usage: relinos get [options...] <url>
+getUsage = """Usage: relinos get <url> [options...]
  -a, --action <type> <v0> <v1>     Action to perform
  -c, --cache <duration>            Use cached response if newer than <duration> (e.g. 60m, 24h, 30d)
  -d, --debug                       Enable debug mode 
@@ -39,8 +39,7 @@ getUsage = """Usage: relinos get [options...] <url>
  -h, --help                        Get help for commands
  -p, --proxy                       Proxy to use for request
  -r, --render                      Render the url in a real browser
- -s, --sessionID <id>              Reuse an existing session (cookies, localStorage, indexedDB)
- -u, --url <url>                   To avoid ambiguity the url can be passed as a flag"""
+ -s, --sessionID <id>              Reuse an existing session (cookies, localStorage, indexedDB)"""
 
 doUsage = """Usage: relinos do [options...]
  -c, --cache <duration>            Use cached response if newer than <duration> (e.g. 60m, 24h, 30d)
@@ -68,7 +67,7 @@ catUsage = """Usage: relinos cat <name>
 
 addSessionUsage = """Usage: relinos addsession"""
 
-addRoutineUsage = """Usage: relinos addroutine <name> [options...] <url>
+addRoutineUsage = """Usage: relinos addroutine <name> <url> [options...]
  -a, --action <type> <v0> <v1> Action to perform
  -c, --cache <duration>        Use cached response if newer than <duration> (e.g. 60m, 24h, 30d)
  -d, --debug                   Enable debug mode 
@@ -78,10 +77,9 @@ addRoutineUsage = """Usage: relinos addroutine <name> [options...] <url>
  -h, --help                    Get help for commands
  --param.<name>.<key> <value>  Param options e.g. --param.<name>.description "Custom description"
  -r, --render                  Render the url in a real browser
- -s, --sessionID <id>          Reuse an existing session (cookies, localStorage, indexedDB)
- -u, --url <url>               To avoid ambiguity the url can be passed as flag"""
+ -s, --sessionID <id>          Reuse an existing session (cookies, localStorage, indexedDB)"""
 
-addExtractionUsage = """Usage: relinos addextraction <name> [options...]
+addExtractionUsage = """Usage: relinos addextraction <name> <url> [options...]
 
 Options:
  -a, --action <type> <v0> <v1>  Action to perform
@@ -96,7 +94,6 @@ Options:
  -p, --proxy                    Proxy to use for request
  -r, --render                   Render the URL in a real browser
  -s, --sessionID <id>           Reuse an existing session
- -u, --url <url>                URL to use (can also be positional)"""
 
 importUsage = """Usage: relinos import [options...] <url|file|->
  -h, --help                    Print help
@@ -274,9 +271,6 @@ def parseGet(p: Parser, body: dict[str, Any]) -> bool:
     elif p.arg() in ["--proxy", "-p"]:
         p.i += 1
         body["proxy"] = p.eatParam("--proxy")
-    elif p.arg() in ["--url", "-u"]:
-        p.i += 1
-        body["url"] = p.eatParam("--url")
     elif p.arg() in ["--extraction", "-e"]:
         p.i += 1
         body["extraction"] = eatExtractionParam(p)
