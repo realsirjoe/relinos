@@ -1226,7 +1226,7 @@ async def ActionLoop(browser: "BrowserManager", actions: list[Action], startTime
     if not sessionConfig: sessionConfig = {}
 
     try:
-        await browser.takeScreenshot(tempDir, "Page before actions", startTime)
+        if debug: await browser.takeScreenshot(tempDir, "Page before actions", startTime)
 
         for i, action in enumerate(actions):
             iS = str(i+1).zfill(3)
