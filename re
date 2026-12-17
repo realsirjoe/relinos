@@ -27,6 +27,8 @@ commands:
     do             Run a routine with parameters and return results
     ls, search     List all extractions and routines 
     cat            Display an extraction or routine
+    rm             Remove an extraction or routine
+    import         Import an extraction or routine
     addsession     Add a session
     addroutine     Add a routine"""
 
@@ -483,6 +485,9 @@ elif subcommand == cmdAddExtraction:
         error(addExtractionUsage)
 
     name = p.eatParam("name")
+    if name.startswith("http://") or name.startswith("https://"):
+        error(addExtractionUsage)
+
     body = {}
     params = {}
 
