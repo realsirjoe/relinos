@@ -17,6 +17,7 @@ import uuid
 import json
 from tempfile import mkdtemp
 import time
+from websockets.exceptions import InvalidStatus
 
 import pydoll.exceptions
 from pydantic import BaseModel
@@ -165,7 +166,7 @@ async def prepareRequest(clearContext: bool = True, browserNr: int = -1) -> Asyn
         browser, browserNr = await getBrowser(browserNr)
         try:
             if clearContext: await browser.clearContext()
-        except (pydoll.exceptions.PageLoadTimeout, pydoll.exceptions.CommandExecutionTimeout):
+        except (pydoll.exceptions.PageLoadTimeout, pydoll.exceptions.CommandExecutionTimeout, InvalidStatus):
             # WEBSOCKET LOCKING if browser seems to be broken we close and create a new one
             # IMPORTANT:, uvicorn or fast api seems to interfere with pydoll's websockets which leads to it getting stuck, 
             # blocking cdp, even restarting websocket didn't fix the issue just killing the process, 
