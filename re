@@ -22,7 +22,7 @@ port, browserWorkerPort = subprocess.check_output(
 serverName = f"http://127.0.0.1:{port}" 
 workerName = f"http://127.0.0.1:{browserWorkerPort}"
 
-rootUsage = """Usage: relinos [-h | --help] <command> [<args>]
+rootUsage = """Usage: relinos [-h|--help] <command> [<args>]
 
 commands:
     get            Fetch a URL, perform actions, and return results ( default )
