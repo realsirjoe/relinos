@@ -1,12 +1,11 @@
 <div align="center">
 
 [English](README.md) · **简体中文** · [日本語](README_ja.md) · [Русский](README_ru.md) · [Português](README_pt.md)
-
 # Relinos
 
-### 一个可编程浏览器，可将网站转化为 API。
+### 面向 Web 的命令行工具
 
-用于**渲染**和**交互**网站、控制**多个浏览器**并提取**结构化数据**的 REST API
+用于**渲染**和**交互**网站、控制**多个浏览器**并提取**结构化数据**
 
 </div>
 
@@ -14,7 +13,7 @@
 
 # 快速开始
 
-Relinos 可运行于 Linux 和 macOS。
+Relinos 可在 Linux 和 macOS 上运行。
 
 **安装**
  
@@ -24,242 +23,232 @@ cd relinos
 python3 relinos/install.py
 ```
 
-**启动**
+**快速上手**
+
+获取网页：
+
 ```bash
-bash relinos/start.sh
+re 'https://duckduckgo.com/?q=cats'
 ```
 
-启动后，你可以通过 **/get** 渲染并与任意网站交互。
-唯一必需的参数是 `url`。
+如果 1 小时内发出过相同请求，则复用之前的结果：
+```bash
+re 'https://duckduckgo.com/?q=cats' --cache 1h
+```
 
-在终端中试运行以下示例，以确认一切正常。它会提取 DuckDuckGo 的搜索结果。
+通过浏览器访问网页，并以 Markdown 格式返回：
 
 ```bash
-curl -X GET http://localhost:8032/get \
-  -H 'Content-Type: application/json' \
-  --data-binary @- <<'JSON'
+re 'https://duckduckgo.com/?q=cats' --render --format md
+```
+
+获取 JSON：
+```bash
+re 'https://duckduckgo.com/?q=cats' --render --format json --extraction file.json
+```
+
+如果不指定文件，程序会提示你输入 XPathSchema。
+
+XPathSchema 用于定义如何提取和转换数据。下面的 XPathSchema 用来提取搜索结果：
+
+```json
 {
-    "url": "https://duckduckgo.com/?q=dogs",
-    "render": true,
-    "format": "json",
-    "extraction": {
-        "results": {
-            "$xpath": "//*[@data-testid='result']",
-            "$list": true,
-            "url": { "$xpath": ".//*[@data-testid='result-extras-url-link']/@href" },
-            "title": { "$xpath": ".//*[@data-testid='result-title-a']" },
-            "description": { "$xpath": ".//*[@data-result='snippet']" }
-        }
+    "results": {
+        "$xpath": "//*[@data-testid='result']",
+        "$list": true,
+        "url": { "$xpath": ".//*[@data-testid='result-extras-url-link']/@href" },
+        "title": { "$xpath": ".//*[@data-testid='result-title-a']" },
+        "description": { "$xpath": ".//*[@data-result='snippet']" }
     }
 }
-JSON
 ```
 
-使用 `"format": "json"` 时，`extraction` 用于定义你想获取的 JSON 结构。你可以使用任意键名，例如 `results`、`title` 或 `description`。`$xpath` 属性指定在页面的哪个位置查找相应数据。
+[了解更多提取功能](#extraction)
 
-使用 `$list: true` 可提取多个匹配元素，而不只是第一个。你也可以嵌套对象，以提取更复杂的结构。
-例如，每个 `result` 可包含 `url`、`title` 和 `description`。
+复用提取配置：
 
-[了解更多提取功能](#提取)
+```bash
+re addextraction my_name 'https://duckduckgo.com/?q=cats' --render --format json --extraction file.json
+```
+
+之后即可这样使用：
+
+```bash
+re 'https://duckduckgo.com/?q=cats' --render --format json --extraction my_name
+```
+
+你也可以将请求保存为可复用的例程。例如：
+
+```bash
+re addroutine duckduckgo_com_search 'https://duckduckgo.com/?q=||search_term:url_query_quote||' --render --format json --extraction custom_duckduckgo_com_ext
+```
+
+之后可以这样调用：
+
+```bash
+re do --name duckduckgo_com_search --p.search_term "dogs" --format json
+```
+
+[了解更多例程用法](#routines)
+
+如果无法直接通过 URL 完成操作，也可以执行网站交互：
+```bash
+re 'https://duckduckgo.com' --render --action actionWaitForAndSelect "//*[@name='q']" 2 --action actionType "kittens" --action actionKeyboardEnter --action actionSleep 2
+```
+[了解更多操作](#actions)
+
+你可以通过以下命令管理和查看例程及提取配置：
+
+列出：`re ls -l`
+
+查看：`re cat duckduckgo_com_search`
+
+删除：`re rm duckduckgo_com_search`
+
+如需与他人分享例程，可以将其导出到文件：
+
+```bash
+re cat duckduckgo_com_search > duckduckgo.json
+```
+
+对方随后可以通过以下命令导入：
+```bash
+re import duckduckgo.json
+```
+
+你也可以导入托管该文件的 URL，或通过管道将输入传给 `re import`。
+
+各子命令都支持 `--help` 查看更多选项，例如：
+
+```bash
+re do --help
+```
 
 ## 可共享的网站例程
 
-你可以从 [Relinos Registry](https://github.com/realsirjoe/relinos_registry) 导入可直接使用的例程和提取配置。
+你可以从 [Relinos Registry](https://github.com/realsirjoe/relinos_registry) 导入现成的例程和提取配置。
 
-只需复制一个 JSON 文件，并将其放入 POST **/import** API 端点的请求体中。
+只需复制 JSON 文件，然后通过 `re import file.json` 导入。
 
-<img src="https://www.google.com/s2/favicons?domain=google.com&sz=64" width="20" height="20" align="absmiddle"> **Google 搜索** | [例程](https://github.com/realsirjoe/relinos_registry/blob/master/routines/google_com_search.json) | [提取配置](https://github.com/realsirjoe/relinos_registry/blob/master/extractions/google_com_search_results.json)
+<img src="https://www.google.com/s2/favicons?domain=google.com&sz=64" width="20" height="20" align="absmiddle"> [Google 搜索](https://github.com/realsirjoe/relinos_registry/blob/master/google_com_search)
 
-<img src="https://www.google.com/s2/favicons?domain=maps.google.com&sz=64" width="20" height="20" align="absmiddle"> **Google 地图搜索** | [例程](https://github.com/realsirjoe/relinos_registry/blob/master/routines/google_com_maps_search.json) | [提取配置](https://github.com/realsirjoe/relinos_registry/blob/master/extractions/google_com_maps_search_results.json)
+<img src="https://www.google.com/s2/favicons?domain=maps.google.com&sz=64" width="20" height="20" align="absmiddle"> [Google 地图搜索](https://github.com/realsirjoe/relinos_registry/blob/master/maps_google_com_search)
 
-<img src="https://www.google.com/s2/favicons?domain=youtube.com&sz=64" width="20" height="20" align="absmiddle"> **YouTube 搜索** | [例程](https://github.com/realsirjoe/relinos_registry/blob/master/routines/youtube_com_search.json) | [提取配置](https://github.com/realsirjoe/relinos_registry/blob/master/extractions/youtube_com_search_results.json)
+<img src="https://www.google.com/s2/favicons?domain=youtube.com&sz=64" width="20" height="20" align="absmiddle"> [YouTube 搜索](https://github.com/realsirjoe/relinos_registry/blob/master/youtube_com_search)
 
-<img src="https://www.google.com/s2/favicons?domain=duckduckgo.com&sz=64" width="20" height="20" align="absmiddle"> **DuckDuckGo 搜索** | [例程](https://github.com/realsirjoe/relinos_registry/blob/master/routines/duckduckgo_com_search.json) | [提取配置](https://github.com/realsirjoe/relinos_registry/blob/master/extractions/duckduckgo_com_search_results.json)
+<img src="https://www.google.com/s2/favicons?domain=duckduckgo.com&sz=64" width="20" height="20" align="absmiddle"> [DuckDuckGo 搜索](https://github.com/realsirjoe/relinos_registry/blob/master/duckduckgo_com_search)
 
-<img src="https://www.google.com/s2/favicons?domain=ebay.com&sz=64" width="20" height="20" align="absmiddle"> **eBay 搜索** | [例程](https://github.com/realsirjoe/relinos_registry/blob/master/routines/ebay_com_search.json) | [提取配置](https://github.com/realsirjoe/relinos_registry/blob/master/extractions/ebay_com_search_results.json)
+<img src="https://www.google.com/s2/favicons?domain=ebay.com&sz=64" width="20" height="20" align="absmiddle"> [eBay 搜索](https://github.com/realsirjoe/relinos_registry/blob/master/ebay_com_search)
 
-<img src="https://www.google.com/s2/favicons?domain=skyscanner.com&sz=64" width="20" height="20" align="absmiddle"> **Skyscanner 航班搜索** | [例程](https://github.com/realsirjoe/relinos_registry/blob/master/routines/skyscanner_com_flight_search.json) | [提取配置](https://github.com/realsirjoe/relinos_registry/blob/master/extractions/skyscanner_com_flights.json)
+<img src="https://www.google.com/s2/favicons?domain=skyscanner.com&sz=64" width="20" height="20" align="absmiddle"> [Skyscanner 航班搜索](https://github.com/realsirjoe/relinos_registry/blob/master/skyscanner_com_flight_search)
 
-之后，你可以例如通过 **/do** 轻松执行 Google 搜索：
+**实验性自动化**
+
+<a href="https://github.com/realsirjoe/relinos_registry/blob/master/x_com"><img src="https://www.google.com/s2/favicons?domain=x.com&sz=64" width="20" height="20" align="absmiddle"></a>
+<a href="https://github.com/realsirjoe/relinos_registry/blob/master/reddit_com"><img src="https://www.google.com/s2/favicons?domain=reddit.com&sz=64" width="20" height="20" align="absmiddle"></a>
+<a href="https://github.com/realsirjoe/relinos_registry/blob/master/linkedin_com"><img src="https://www.google.com/s2/favicons?domain=linkedin.com&sz=64" width="20" height="20" align="absmiddle"></a>
+<a href="https://github.com/realsirjoe/relinos_registry/blob/master/instagram_com"><img src="https://www.google.com/s2/favicons?domain=instagram.com&sz=64" width="20" height="20" align="absmiddle"></a>
+<br>
+<a href="https://github.com/realsirjoe/relinos_registry/blob/master/airbnb_com"><img src="https://www.google.com/s2/favicons?domain=airbnb.com&sz=64" width="20" height="20" align="absmiddle"></a>
+<a href="https://github.com/realsirjoe/relinos_registry/blob/master/chatgpt_com"><img src="https://www.google.com/s2/favicons?domain=chatgpt.com&sz=64" width="20" height="20" align="absmiddle"></a>
+<a href="https://github.com/realsirjoe/relinos_registry/blob/master/netflix_com"><img src="https://www.google.com/s2/favicons?domain=netflix.com&sz=64" width="20" height="20" align="absmiddle"></a>
+<a href="https://github.com/realsirjoe/relinos_registry/blob/master/namelix_com"><img src="https://www.google.com/s2/favicons?domain=namelix.com&sz=64" width="20" height="20" align="absmiddle"></a>
+<br>
+<a href="https://github.com/realsirjoe/relinos_registry/blob/master/bbc_com"><img src="https://www.google.com/s2/favicons?domain=bbc.com&sz=64" width="20" height="20" align="absmiddle"></a>
+<a href="https://github.com/realsirjoe/relinos_registry/blob/master/nytimes_com"><img src="https://www.google.com/s2/favicons?domain=nytimes.com&sz=64" width="20" height="20" align="absmiddle"></a>
+<a href="https://github.com/realsirjoe/relinos_registry/blob/master/wsj_com"><img src="https://www.google.com/s2/favicons?domain=wsj.com&sz=64" width="20" height="20" align="absmiddle"></a>
+<a href="https://github.com/realsirjoe/relinos_registry/blob/master/ft_com"><img src="https://www.google.com/s2/favicons?domain=ft.com&sz=64" width="20" height="20" align="absmiddle"></a>
+<br>
+<a href="https://github.com/realsirjoe/relinos_registry/blob/master/walmart_com"><img src="https://www.google.com/s2/favicons?domain=walmart.com&sz=64" width="20" height="20" align="absmiddle"></a>
+
+之后，例如可以通过以下命令轻松执行 Google 搜索：
 
 ```bash
-curl --request GET \
-  --url http://0.0.0.0:8032/do \
-  --header 'Content-Type: application/json' \
-  --data '{
-    "name": "google_com_search",
-    "params": { "search_term": "dog", "max_pages": "1"},
-    "format": "json"
-}'
+re do --name google_com_search --p.search_term "dog" --p.max_pages "1" --format json
 ```
 
-导入后，应用程序或 LLM 可通过 API 执行这些例程。
+## 获取参数
 
-## 创建自己的例程
+|参数|说明|示例|
+|---|---|---|
+|`--url`|要获取的 URL|`"https://example.com"`|
+|`--render`|通过真实浏览器渲染网站||
+|`--sessionID`|如需在多次请求间保留 cookies、localStorage 和 indexedDB，请使用 `re addsession` 创建 sessionID，并在每次请求中传入。请妥善保管 sessionID，并像密码一样对待！可通过 `re rmsession <your_session_id>` 删除会话。|`1375eb7adbbf4831eeabf1508cb93275`|
+|`--cache`|如果缓存结果的时间未超过指定时长，则使用该结果|`"600s"`、`"60m"`、`"2h"`、`"7d"` 或 `"1y"`|
+|`--debug`|返回 `x-debug-url` 响应头；访问其中的 URL 可检查并调试交互过程||
+|`--includeMeta`|在响应中附带元信息；网站内容位于 `data` 键中||
+|`--proxy`|使用指定的 HTTP、HTTPS 或 SOCKS5 代理；必须包含协议方案|`http://127.0.0.1:1080` 或 `socks5://12.98.4.2:1988`|
+|`--format`|指定所有交互完成后网站内容的返回格式|`"html"`、`"md"` 或 `"json"`|
+|`--action`|要执行的一项网站交互，[参见操作](#actions)|`actionSelect "//div[@id='email']"`|
+|`--pagination`|遍历多个页面。接收一个 JSON 数组，包含下一页 URL 对应的 XPath 和要获取的页数|`"//a[@id='nextpage']" "2"`|
+|`--extraction`|指定已保存提取配置的名称，或直接提供完整配置。需要将格式设为 `"json"`。正则表达式需要转义，才能保证 JSON 有效。[参见提取](#extraction)，了解如何从最终 HTML 中提取数据。|`"google_com_search_results"`|
 
-Relinos 可将浏览器交互、分页、缓存和结构化提取组合为单个 JSON 请求，例如：
-```json
-{
-    "url": "https://www.google.com",
-    "render": true,
-    "actions": [
-        ["actionWaitForAndSelect", "//textarea[@name='q']", "1"],
-        ["actionType","your search term",""],
-        ["actionSleep", "1", ""],
-        ["actionKeyboardEnter", "", ""],
-        ["actionSleep", "2", ""]
-    ],
-    "pagination": ["//*[@id='pnnext']", "2"],
-    "cache": "1d",
-    "format": "json",
-    "extraction": {
-        "query": { "$xpath": "//*[@id='ti6dpd']" },
-        "result_count": {
-            "$xpath": "//div[@class='XhWQv qd6zO ApHyTb']",
-            "$extract": "\\D*(\\d[,\\d]*) .*"
-        },
-        "ai": {
-            "$xpath": "//*[@class='mZJni Dn7Fzd']", "$format": "md"
-        },
-        "results": {
-            "$xpath": "//div[contains(@class, 'MjjYud')]",
-            "$list": true,
-            "title": { "$xpath": ".//h3[contains(@class, 'LC20lb MBeuO DKV0Md')]" },
-            "url": { "$xpath": ".//a[contains(@class, 'zReHs')]/@href" },
-            "site": { "$xpath": ".//span[contains(@class, 'VuuXrf')]" },
-            "snippet": { "$xpath": ".//div[contains(@data-snf, 'nke7rc')]" }
-        },
-        "related_searches": {
-            "$xpath": "//*[@class='qR29te']", "$list": true
-        }
-    }
-}
+## 操作
+
+通过 `--action` 参数可以执行浏览器交互，例如点击或输入。
+每项操作包含操作名称，最多还可带两个参数。
+
+`actionClick` 和 `actionType` 会作用于当前选中的元素；参见 `actionSelect` 和 `actionFilter*`。
+
+|操作|参数 1|参数 2|
+|---|---|---|
+|actionSleep|秒数|-|
+|actionClick|-|-|
+|actionType|文本|-|
+|actionKeyboardEnter|-|-|
+|actionScroll|视口高度数|最长等待秒数|
+|actionSelect|XPath|-|
+|actionWaitForAndSelect|XPath|最长等待秒数|
+|actionFilterText|要包含的文本|-|
+|actionFilterAttribute|属性名称|属性值|
+|actionFilterIndex|索引|-|
+|actionExecuteScript|JavaScript|-|
+|actionGoTo|URL|-|
+|actionFillOTP|OTP 邮箱|OTP 邮箱密码|
+|actionFillTOTP|TOTP URI|-|
+
+## 例程
+
+如需保存例程以便日后复用，请为其指定名称和参数。
+
+```bash
+re addroutine example_search 'https://example.com/?q=||search_term:url_query_quote||'
 ```
 
+可通过 `--description` 为例程添加说明，也可以通过 `--p.<your_param_name>.description` 为参数添加说明。
+还可以通过 `--p.<name>.default` 和 `--p.<name>.kind` 设置默认值和/或类型。
 
-|参数   |说明                                                               |示例                              |
-|------------|--------------------------------------------------------------------------|-------------------------------------|
-|url         | 下载指定 URL                                                        | `"https://example.com"`               |
-|render      | 通过真实浏览器渲染网站                                  | `true` 或 `false`                   |
-|cache       | 若缓存结果距今未超过指定时长，则使用该缓存结果     | `"600s"`、`"60m"`、`"2h"`、`"7d"` 或 `"1y"` |
-|debug       | 返回 `x-debug-url` 响应头；访问该 URL 可检查并调试交互   | `true` 或 `false`    |
-|includeMeta | 在响应外层包装元数据                               | `true` 或 `false`                       |
-|proxy       | 使用提供的 http、https 或 socks5 代理；必须包含协议方案       | `http://127.0.0.1:1080` 或 `socks5://12.98.4.2:1988`          |
-|format      | 输出格式                                                        | `"html"`、`"md"` 或 `"json"`            |
-|actions     | 要执行的网站交互列表，[参见交互](#交互) | `[["actionSelect", "//div[@id='email']", ""],["actionClick", "", ""]]`  |
-|pagination  | 对多个页面进行分页。它是一个 JSON 数组，包含下一页 URL 的 XPath 和要获取的页数 | `["//a[@id='nextpage']", "2"]`  |
-|extraction   | 指定已保存提取配置的名称或完整的提取配置。需要 `format: "json"`。别忘了对正则表达式进行转义以保证 JSON 有效；[参见提取](#提取) 以应用于最终 HTML  | `"google_com_search_results"`           |
+如果同名例程已经存在，必须指定 `--force` 才能覆盖。
 
-响应将以指定的 **format** 返回完成全部交互后的网站。**includeMeta** 会返回 JSON，其中最终网站内容位于 **data** 键中。
+|参数键|说明|
+|---|---|
+|description|说明|
+|default|未提供参数时使用的默认值|
+|kind|例如 `"int"`、`"float"`、`"str"`、`"date"`|
 
-## 交互
+可以在 `--url`、`--action` 或 `--pagination` 中使用参数。
 
-你可以通过 `actions` 参数执行浏览器交互，例如点击或输入。
-`actions` 是一个数组列表，每个数组都包含操作名称和 2 个参数。
+参数名用 `||` 包裹；也可以使用 `||paramName:someTransformation||` 指定转换方式。
 
-`actionClick` 和 `actionType` 会与当前选中的元素交互；请参阅 actionSelect 和 actionFilter*。
+目前支持的转换方式有 `url_quote` 和 `url_query_quote`。
 
+对于复杂交互，建议拆分成多个例程，例如一个用于搜索，另一个用于购买商品等。
 
-|操作                 |参数 1        |参数 2             |
-|-----------------------|---------------|--------------------|
-|actionSleep            |秒数  |-                   |
-|actionClick            |-              |-                   |
-|actionType             |文本           |-                   |
-|actionKeyboardEnter    |-              |-                   |
-|actionSelect           |XPath          |-                   |
-|actionWaitForAndSelect |XPath          |最长等待秒数 |
-|actionFilterText       |要包含的文本|-                   |
-|actionFilterAttribute  |属性名称 | 属性值    |
-|actionFilterIndex      |索引          |-                   |
-|actionExecuteScript    |JavaScript     |-                   |
-|actionGoTo             |URL            |-                   |
+使用 `re ls` 查看所有已保存的例程。
 
+使用 `re addroutine <name> [options...]` 添加例程。
 
-以下示例会在网站中进行搜索：
-```json
-[
-    ["actionWaitForAndSelect", "//textarea[@name='q']", "1"],
-    ["actionType", "My Search Query", ""],
-    ["actionKeyboardEnter", "", ""],
-    ["actionSleep", "2", ""]
-]
-```
-
-每个操作最多可带 2 个参数，具体取决于操作类型。
-
-## 保存例程
-
-如需保存例程以便日后复用，请为它命名并定义参数。
-
-只需将 **/get** 改为 **POST /routines/your_routine_name**。
-
-如需让例程接收输入，请添加 `params` 对象。每个键都是参数名，对应的值可定义该参数的 `description`、`default` 和/或 `kind`。
-
-也可以为例程本身添加 `description`。
-
-如果同名例程已存在，必须在查询参数中指定 **overwrite=true** 才能覆盖它。
-
-|参数键      |说明                               |
-|---------------|------------------------------------------|
-|description    | 参数说明                                 |
-|default        | 未提供该参数时使用的默认值               |
-|kind           | 例如 `"int"`、`"float"`、`"str"`、`"date"` |
-
-随后可在 `url`、`actions` 或 `pagination` 的字符串中使用这些参数。
-
-例如：`"https://example.com?q=||search_term||"`
-
-参数名须用 `||` 包裹；也可以通过 `||paramName:someTransformation||` 指定转换函数。
-
-目前可用的转换函数为 `url_quote` 和 `url_query_quote`。
-
-对于复杂交互，建议使用多个例程，例如一个用于搜索，另一个用于购买产品，等等。
-
-以下是一个可直接保存的参数化例程：
-```json
-{
-    "description": "",
-    "params": {
-        "search_term": {
-            "description": "",
-            "default": ""
-        },
-        "max_pages": {
-            "description": "",
-            "default": "",
-            "kind": "int"
-        }
-    },
-    "url": "https://www.google.com",
-    "render": true,
-    "actions": [
-        ["actionWaitForAndSelect", "//textarea[@name='q']", "1"],
-        ["actionType", "||search_term||", ""],
-        ["actionSleep", "1", ""],
-        ["actionKeyboardEnter", "", ""],
-        ["actionSleep", "2", ""]
-    ],
-    "pagination": ["//*[@id='pnnext']", "||max_pages||"],
-    "extraction": ""
-}
-```
-
-你可以通过 **/do** 运行例程：在 JSON 请求体中使用 `name` 指定例程，并在 `params` 中提供所需参数，例如 `"params": { "search_term": "How old is the earth" }`。
-
-可通过 **DELETE /routines/your_routine_name** 删除例程。
-
-也可通过 **/routines** 查看所有例程，以及通过 **/routines?q=search_term** 搜索例程。
-
+使用 `re rm <name>` 删除例程。
 
 ## 提取
 
-可将任意页面的 HTML 转换为 Markdown，参见 `format`。
+使用 `--format` 可以将任意网页的 HTML 转换为 Markdown。
 
-Relinos 还支持使用一种可扩展而简单的新格式进行结构化数据提取和验证。
+Relinos 还支持通过一种简单且可扩展的新格式，提取和校验结构化数据。
 
-XPathSchema 以树形结构组织数据，因为互联网中的大多数内容都以 HTML 的这种形式呈现。该格式是有效的 JSON，因此易于理解和推理。
+XPathSchema 以树形结构组织数据，因为互联网中的大多数内容都以 HTML 树的形式呈现。该格式是有效的 JSON，因此易于理解和使用。
 
-一个 XPathSchema 示例如下：
+XPathSchema 示例：
 
 ```json
 {
@@ -283,15 +272,13 @@ XPathSchema 以树形结构组织数据，因为互联网中的大多数内容�
     }
 }
 ```
-这是一个用于 Google 搜索的模式。
-它通过父子关系描述数据形状。
-其中既有描述数据本身的普通键，也有以 `$` 开头的特殊键。
 
-例如，`$xpath` 指定数据位于 HTML 的哪个部分。
-这样就可以指定如何查找每一条 Google 搜索结果，以及如何在每条结果中查找标题、URL 和描述。
+这是一个用于 Google 搜索的模式，通过父子关系描述数据结构。
+普通键用于描述数据本身，`$` 开头的特殊键则用于定义提取方式。
 
-因此，该格式本身已展示了提取数据最终将呈现的格式。
-它将生成如下数据：
+例如，`$xpath` 用来指定数据在 HTML 中的位置。借助它，可以指定如何查找每条 Google 搜索结果，以及如何在每条结果中查找标题、URL 和描述。
+
+因此，这种格式本身就展示了提取结果的结构。生成的数据如下：
 
 ```json
 {
@@ -318,52 +305,45 @@ XPathSchema 以树形结构组织数据，因为互联网中的大多数内容�
 }
 ```
 
-|特殊键 |说明                                                               |示例                              |
-|------------|--------------------------------------------------------------------------|-------------------------------------|
-|$xpath      | 描述如何查找数据的 XPath                              | `"//div[@class='price']"`             |
-|$pattern    | 在 `$extract` 和 `$transform` 之前，用于匹配数据的正则表达式             | `"\\d[\\.\\d+]?"`                        |
-|$required   | 数据必须存在                                                          | `true` 或 `false`                       |
-|$list       | 以列表形式返回所有匹配元素，而不是第一个结果。      | `true` 或 `false`                       |
-|$format     | 如何格式化选中的 HTML；父元素会忽略此格式           | `"text"`、`"html"` 或 `"md"`            |
-|$transform  | 使用预定义函数转换数据                              | 即将推出                         |
-|$extract    | 使用正则表达式提取字符串数据，保留第一个捕获组；请务必转义 `\\`  | `"(\\d[\\.\\d+]?)US$"`                   |
+|特殊键|说明|示例|
+|---|---|---|
+|$xpath|用于查找数据的 XPath|`"//div[@class='price']"`|
+|$pattern|在 `$extract` 和 `$transform` 之前用于匹配数据的正则表达式|`"\\d[\\.\\d+]?"`|
+|$required|数据是否必须存在|`true` 或 `false`|
+|$list|以列表形式返回所有匹配项，而不是只返回第一个结果|`true` 或 `false`|
+|$format|选中 HTML 的输出格式；父元素会忽略此设置|`"text"`、`"html"` 或 `"md"`|
+|$transform|使用预定义函数转换数据|即将推出|
+|$extract|使用正则表达式提取字符串，并保留第一个捕获组；请记得转义反斜杠 `\\`|`"(\\d[\\.\\d+]?)US$"`|
 
-如果希望以后复用提取配置，可在 **POST /extractions/your_extraction_name** 上复用 **/get** 或 **/do** 的请求体；也可在请求体中添加 `description` 键。
-
-可通过 **DELETE /extractions/your_extraction_name** 删除它们。
-
-可通过 **/extractions** 查看所有提取配置，并通过 **/extractions?q=search_term** 搜索提取配置。
-
-## 错误处理
-
-2xx — 请求成功。
-
-4xx — 请求因客户端错误而失败，例如参数无效或资源不存在。
-
-5xx — 服务器在处理请求时发生错误。
-
-错误以 JSON 形式返回，`detail` 包含错误的更多信息。
+使用 `re ls` 查看所有已保存的提取配置。
+使用 `re addextraction` 添加提取配置。
+使用 `re rm` 删除提取配置。
 
 ## 配置
 
-如需修改 Relinos 设置，请编辑 **~/.relinos/config**。
+如需更改 Relinos 设置，请编辑 **~/.relinos/config**。
 
-每项设置均遵循 `VARIABLE=VALUE` 格式。
+每项设置的格式为 `VARIABLE=VALUE`。
 
-|变量            |说明                              |示例             |
-|--------------------|-----------------------------------------|--------------------|
-|PORT                | API 监听的端口           | `1081`             |
-|BROWSER_WORKER_PORT | 浏览器工作进程监听的端口| `18765`            |
-|BROWSER_POOL_SIZE   | 要运行的浏览器实例数量      | `2` 或 `10`        |
+|变量|说明|示例|
+|---|---|---|
+|PORT|API 监听端口|`1081`|
+|BROWSER_WORKER_PORT|浏览器工作进程监听端口|`18765`|
+|BROWSER_POOL_SIZE|要运行的浏览器实例数|`2` 或 `10`|
 
-重启 Relinos 后，配置更改才会生效。
+要使配置更改生效，需要重启守护进程。运行 `re stop`；下次调用 CLI 时，守护进程会自动重启。
 
-## 旧版 Relinos
+## 从旧版迁移
 
-如果你正从 Relinos 0.3、0.2 或更早版本升级，例程参数机制已重新设计，更易于理解、功能更强，也更不易出错。
+如果你要从 Relinos **0.4 以前的版本**升级，例程参数已经重新设计，现在更简单、更灵活，也更不容易出错。
+运行以下命令，即可自动将 `~/.relinos` 中现有的例程更新到最新格式：
 
-运行以下命令，即可自动更新 `~/.relinos` 中已有的例程：
+```source ~/.relinos/env/bin/activate; python3 -m relinos.migrate.to_0_4_routines```
 
-```sh
-source ~/.relinos/env/bin/activate; python3 -m relinos.migrate_routines
-```
+如果你要从 Relinos **0.7 以前的版本**升级，缓存结构已经变更。请运行：
+
+```source ~/.relinos/env/bin/activate; python3 -m relinos.migrate.to_0_7```
+
+如果你要从 Relinos **0.8 以前的版本**升级，提取配置和例程的名称现在必须彼此唯一。请运行：
+
+```git checkout v0.8.0; source ~/.relinos/env/bin/activate; python3 -m relinos.migrate.to_0_8; git checkout master```

@@ -3,9 +3,9 @@
 **English** | [简体中文](README_zh.md)
 # Relinos
 
-### A programmable browser that turns sites into APIs.
+### A CLI for the Web
 
-REST API to **render** and **interact** with sites, control **multiple browsers** and extract **structured data**
+**render** and **interact** with sites, control **multiple browsers** and extract **structured data**
 
 </div>
 
@@ -23,49 +23,113 @@ cd relinos
 python3 relinos/install.py
 ```
 
-**Start** 
+**Quick Start** 
+
+Get a site 
+
 ```bash
-bash relinos/start.sh
+re 'https://duckduckgo.com/?q=cats'
 ```
 
-Once started, you can render and interact with any site via **/get** 
-The only required parameter is `url`
+Reuse previous request if made within 1h
+```bash
+re 'https://duckduckgo.com/?q=cats' --cache 1h
+```
 
-Try this example in your terminal to verify that everything works. It extracts DuckDuckGo search results.
+Get a site through a browser and return markdown
 
 ```bash
-curl -X GET http://localhost:8032/get \
-  -H 'Content-Type: application/json' \
-  --data-binary @- <<'JSON'
+re 'https://duckduckgo.com/?q=cats' --render --format md
+```
+
+Get JSON
+```bash
+re 'https://duckduckgo.com/?q=cats' --render --format json --extraction file.json
+```
+
+If you don't specify a file it will prompt you to enter the xpathschema
+
+An XPathSchema specifies how to extract and transform data. 
+This xpathschema extracts search results
+
+```json
 {
-    "url": "https://duckduckgo.com/?q=dogs",
-    "render": true,
-    "format": "json",
-    "extraction": {
-        "results": {
-            "$xpath": "//*[@data-testid='result']",
-            "$list": true,
-            "url": { "$xpath": ".//*[@data-testid='result-extras-url-link']/@href" },
-            "title": { "$xpath": ".//*[@data-testid='result-title-a']" },
-            "description": { "$xpath": ".//*[@data-result='snippet']" }
-        }
+    "results": {
+        "$xpath": "//*[@data-testid='result']",
+        "$list": true,
+        "url": { "$xpath": ".//*[@data-testid='result-extras-url-link']/@href" },
+        "title": { "$xpath": ".//*[@data-testid='result-title-a']" },
+        "description": { "$xpath": ".//*[@data-result='snippet']" }
     }
 }
-JSON
 ```
 
-When using `"format": "json"`, an `extraction` defines the structure of the JSON you want to retrieve. You can use any key names, such as `results`, `title`, or `description`. The `$xpath` property specifies where to find the corresponding data on the page.
-
-Use `$list: true` to extract multiple matching elements instead of just one. You can also nest objects to extract more complex structures.
-For example, each `result` could contain a `url`, `title`, and `description`.
-
 [More on Extractions](#extraction) 
+
+Reuse your extraction
+
+```bash
+re addextraction my_name 'https://duckduckgo.com/?q=cats' --render --format json --extraction file.json
+```
+
+and after
+
+```bash
+re 'https://duckduckgo.com/?q=cats' --render --format json --extraction my_name
+```
+
+You can also make requests reusable. E.g.
+
+```bash
+re addroutine duckduckgo_com_search 'https://duckduckgo.com/?q=||search_term:url_query_quote||' --render --format json --extraction custom_duckduckgo_com_ext 
+```
+
+and after you can use it like
+
+```bash
+re do --name duckduckgo_com_search --p.search_term "dogs" --format json
+```
+
+[More on Routines](#routines) 
+
+If direct urls are not possible you can also perform site actions
+```bash
+re 'https://duckduckgo.com' --render --action actionWaitForAndSelect "//*[@name='q']" 2 --action actionType "kittens" --action actionKeyboardEnter --action actionSleep 2
+```
+[More on Actions](#actions) 
+
+Organize and view routines and extractions through
+
+List `re ls -l`
+
+View `re cat duckduckgo_com_search`
+
+Removal `re rm duckduckgo_com_search`
+
+To share your routine with someone else you could
+
+```bash
+re cat duckduckgo_com_search > duckduckgo.json
+```
+
+Someone could then import it via
+```bash
+re import duckduckgo.json
+```
+
+You can also import an url holding the file or pipe input into re import
+
+For more options you can use --help on every subcommand e.g. 
+
+```bash
+re do --help
+```
 
 ## Shared Site Routines
 
 You can import ready-to-use routines and extractions from the [Relinos Registry](https://github.com/realsirjoe/relinos_registry).
 
-Simply copy a JSON file's content and put it in the body of the POST **/import** API endpoint
+Simply copy a JSON file and import it through `re import file.json`
 
 <img src="https://www.google.com/s2/favicons?domain=google.com&sz=64" width="20" height="20" align="absmiddle"> [Google Search](https://github.com/realsirjoe/relinos_registry/blob/master/google_com_search)
 
@@ -98,83 +162,32 @@ Simply copy a JSON file's content and put it in the body of the POST **/import**
 <br>
 <a href="https://github.com/realsirjoe/relinos_registry/blob/master/walmart_com"><img src="https://www.google.com/s2/favicons?domain=walmart.com&sz=64" width="20" height="20" align="absmiddle"></a>
 
-You can then for example perform an easy Google search through **/do**
+You can then for example perform an easy Google search
 
 ```bash
-curl --request GET \
-  --url http://0.0.0.0:8032/do \
-  --header 'Content-Type: application/json' \
-  --data '{
-    "name": "google_com_search",
-    "params": { "search_term": "dog", "max_pages": "1"},
-    "format": "json"
-}'
+re do --name google_com_search --p.search_term "dog" --p.max_pages "1" --format json
 ```
 
-Once imported, routines can be executed through the API by your applications or LLMs.
-
-## Building your own Routines
-
-Relinos lets you combine browser interactions, pagination, caching, and structured extraction into a single JSON request, e.g:
-```json
-{
-    "url": "https://www.google.com",
-    "render": true,
-    "actions": [
-        ["actionWaitForAndSelect", "//textarea[@name='q']", "1"],
-        ["actionType","your search term",""],
-        ["actionSleep", "1", ""],
-        ["actionKeyboardEnter", "", ""],
-        ["actionSleep", "2", ""]
-    ],
-    "pagination": ["//*[@id='pnnext']", "2"],
-    "cache": "1d",
-    "format": "json",
-    "extraction": {
-        "query": { "$xpath": "//*[@id='ti6dpd']" },
-        "result_count": {
-            "$xpath": "//div[@class='XhWQv qd6zO ApHyTb']",
-            "$extract": "\\D*(\\d[,\\d]*) .*"
-        },
-        "ai": {
-            "$xpath": "//*[@class='mZJni Dn7Fzd']", "$format": "md"
-        },
-        "results": {
-            "$xpath": "//div[contains(@class, 'MjjYud')]",
-            "$list": true,
-            "title": { "$xpath": ".//h3[contains(@class, 'LC20lb MBeuO DKV0Md')]" },
-            "url": { "$xpath": ".//a[contains(@class, 'zReHs')]/@href" },
-            "site": { "$xpath": ".//span[contains(@class, 'VuuXrf')]" },
-            "snippet": { "$xpath": ".//div[contains(@data-snf, 'nke7rc')]" }
-        },
-        "related_searches": {
-            "$xpath": "//*[@class='qR29te']", "$list": true
-        }
-    }
-}
-```
-
+## Get Parameters
 
 |Parameter   |Description                                                               |Example                              |
 |------------|--------------------------------------------------------------------------|-------------------------------------|
-|url         | Downloads the url                                                        | `"https://example.com"`               |
-|render      | Renders the site through a real browser                                  | `true` or `false`                   |
-|sessionID   | To preserve cookies, localStorage and indexedDB across requests, create a sessionID with POST /sessions and include it in every request. Keep sessionIDs private and treat them like passwords! You can remove a session via DELETE /sessions/your_session_id | `1375eb7adbbf4831eeabf1508cb93275`    |
-|cache       | Picks a cached result if it was less than the specified duration ago     | `"600s"` or `"60m"` or `"2h"` or `"7d"` or `"1y"` |
-|debug       | Sends back x-debug-url header, visit the url to inspect and debug the interaction   | `true` or `false`    |
-|includeMeta | Wraps meta information around the response                               | `true` or `false`                       |
-|proxy       | Uses a supplied http, https or socks5 proxy, must include a scheme       | `http://127.0.0.1:1080` or `socks5://12.98.4.2:1988`          |
-|format      | The output format                                                        | `"html"` or `"md"` or `"json"`            |
-|actions     | A list of website interactions to perform, [see Interactions](#interactions) | `[["actionSelect", "//div[@id='email']", ""],["actionClick", "", ""]]`  |
-|pagination  | Paginates over multiple pages. It is a json array containing the xpath for the next page url and the nr of pages to get | `["//a[@id='nextpage']", "2"]`  |
-|extraction   | Specify a saved extraction's name or a full extraction. Requires format: "json". Don't forget to escape regexes to keep the JSON valid, [see Extraction](#extraction) to apply to the final html  | `"google_com_search_results"`           |
+|`--url`        | Downloads the url                                                        | `"https://example.com"`             |
+|`--render`     | Renders the site through a real browser                                  |                                     |
+|`--sessionID`  | To preserve cookies, localStorage and indexedDB across requests, create a sessionID with re addsession and include it in every request. Keep sessionIDs private and treat them like passwords! You can remove a session via re rmsession <your_session_id> | `1375eb7adbbf4831eeabf1508cb93275`    |
+|`--cache`      | Picks a cached result if it was less than the specified duration ago     | `"600s"` or `"60m"` or `"2h"` or `"7d"` or `"1y"` |
+|`--debug`      | Sends back x-debug-url header, visit the url to inspect and debug the interaction   |                      |
+|`--includeMeta`| Wraps meta information around the response, site can be found inside `data` key     |                                         |
+|`--proxy`      | Uses a supplied http, https or socks5 proxy, must include a scheme       | `http://127.0.0.1:1080` or `socks5://12.98.4.2:1988`          |
+|`--format`     | Returns final site after all interactions in the output format           | `"html"` or `"md"` or `"json"`            |
+|`--action`     | A website interaction to perform, [see Actions](#actions)                | `actionSelect "//div[@id='email']"`  |
+|`--pagination` | Paginates over multiple pages. It is a json array containing the xpath for the next page url and the nr of pages to get | `"//a[@id='nextpage']" "2"`  |
+|`--extraction`|  Specify a saved extraction's name or a full extraction. Requires format: "json". Don't forget to escape regexes to keep the JSON valid, [see Extraction](#extraction) to apply to the final html  | `"google_com_search_results"`           |
 
-The response will return the final site after all interactions in the specified **format**. **includeMeta** will return JSON containing the final site inside the **data** key.
+## Actions
 
-## Interactions
-
-You can perform browser interactions, such as clicking or typing, through the `actions` parameter.
-`actions` are a list of arrays, each containing the action name and 2 parameters
+You can perform browser interactions, such as clicking or typing, through the `--action` parameter.
+Each action contains the action name and a max of 2 parameters
 
 `actionClick` and `actionType` interact with the current selected element see actionSelect and actionFilter*
 
@@ -196,30 +209,19 @@ You can perform browser interactions, such as clicking or typing, through the `a
 |actionFillOTP          |otp email         |otp email password  |
 |actionFillTOTP         |totp uri          |-                   |
 
-
-This example searches a site
-```json
-[
-    ["actionWaitForAndSelect", "//textarea[@name='q']", "1"],
-    ["actionType", "My Search Query", ""],
-    ["actionKeyboardEnter", "", ""],
-    ["actionSleep", "2", ""]
-]
-```
-
-Actions are followed by a maximum of 2 arguments depending on the action.
-
-## Saving Routines
+## Routines
 
 To save and later reuse a routine, give it a name and parameters.
 
-Start by changing **/get** to **POST /routines/your_routine_name**. 
+```bash
+re addroutine example_search 'https://example.com/?q=||search_term:url_query_quote||'
+```
 
-To accept input, add a `params` object. Each key is the parameter name, and its value defines that parameter’s `description`, `default`, and/or `kind`
+You can add a description for the routine via `--description` or for a parameter via `--p.<your_param_name>.description`
+You can also add a default and/or kind via `--p.<name>.default` and `--p.<name>.kind`
 
-You can also add a `description` to the routine itself. 
 
-If a routine already exists you must specify **overwrite=true** as query param to overwrite it
+If a routine already exists you must specify `--force` to overwrite it 
 
 |Param Key      |Description                               |
 |---------------|------------------------------------------|
@@ -227,9 +229,7 @@ If a routine already exists you must specify **overwrite=true** as query param t
 |default        | default value if parameter not present   |
 |kind           | e.g. "int", "float", "str", "date"       |
 
-You can then use the params on `url`, `actions` or `pagination` inside a string 
-
-e.g. `"https://example.com?q=||search_term||"`
+You can use params on `--url`, `--action` or `--pagination`
 
 The param name is enclosed inside `||` you may specify a transform via `||paramName:someTransformation||`
 
@@ -237,45 +237,15 @@ Currently available transforms are `url_quote` and `url_query_quote`
 
 It is recommended to use multiple routines for complex interactions, e.g. one for performing a search, one for buying a product, ... 
 
-Here's a parametrized routine ready for saving
-```json
-{
-    "description": "",
-    "params": {
-        "search_term": {
-            "description": "",
-            "default": ""
-        },
-        "max_pages": {
-            "description": "",
-            "default": "",
-            "kind": "int"
-        }
-    },
-    "url": "https://www.google.com",
-    "render": true,
-    "actions": [
-        ["actionWaitForAndSelect", "//textarea[@name='q']", "1"],
-        ["actionType", "||search_term||", ""],
-        ["actionSleep", "1", ""],
-        ["actionKeyboardEnter", "", ""],
-        ["actionSleep", "2", ""]
-    ],
-    "pagination": ["//*[@id='pnnext']", "||max_pages||"],
-    "extraction": ""
-}
-```
+To view all your saved routines use `re ls`
 
-You can run routines with **/do**, in the JSON body use `name` for the routine, specify the required parameters inside `params` e.g. `"params": { "search_term": "How old is the earth" }`
+To add them use `re addroutine <name> [options...]`
 
-You can delete via **DELETE /routines/your_routine_name**
-
-You can also view all routines via **/routines** and search via **/routines?q=search_term**
-
+To remove them `re rm <name>`
 
 ## Extraction
 
-One can transform any page's html into markdown, see `format`. 
+One can transform any page's html into markdown, see `--format`. 
 
 Relinos also supports structured data extraction and validation with an extensible yet simple new format. 
 
@@ -350,21 +320,9 @@ It will create data like this
 |$transform  | uses predefined functions to transform data                              | coming soon                         |
 |$extract    | extracts string data with a regex by keeping the first capturing group, make sure to escape '\\'  | `"(\\d[\\.\\d+]?)US$"`                   |
 
-You can add extractions if you want to reuse them later by reusing your **/get** or **/do** request body on **POST /extractions/your_extraction_name**, you can also add a `description` key to the body.  
-
-You can remove them with **DELETE /extractions/your_extraction_name**
-
-You can view all extractions with **/extractions** and search extractions with **/extractions?q=search_term**
-
-## Error Handling
-
-2xx — The request was successful.
-
-4xx — The request failed due to a client-side error, such as invalid parameters or a missing resource.
-
-5xx — The server encountered an error while processing the request.
-
-Errors are returned in JSON, `detail` contains further information on the error
+To view all your saved extractions use `re ls`
+To add them use `re addextraction`
+To remove them `re rm`
 
 ## Configuration
 
@@ -378,7 +336,7 @@ Each setting follows the format `VARIABLE=VALUE`.
 |BROWSER_WORKER_PORT | Port on which the browser worker listens| `18765`            |
 |BROWSER_POOL_SIZE   | Number of browser instances to run      | `2` or `10`        |
 
-Restart Relinos for configuration changes to take effect.
+Restart the daemon for configuration changes to take effect. Run `re stop`, the daemon will automatically restart on your next CLI call.
 
 ## Migrate from Older Versions
 
