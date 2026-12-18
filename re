@@ -60,6 +60,9 @@ doUsage = """Usage: relinos do [options...]
 rmUsage = """Usage relinos rm <name>
  -h, --help                    Print help"""
 
+rmSessionUsage = """Usage relinos rmsession <sessionID>
+ -h, --help                    Print help"""
+
 searchUsage = """Usage: relinos ls [options...]
  -h, --help                    Print help
  -l                            List extractions and routines in the long format
@@ -109,6 +112,7 @@ importUsage = """Usage: relinos import [options...] <url|file|->
 cmdGet = "get"
 cmdDo = "do"
 cmdRm = "rm"
+cmdRmSession = "rmsession"
 cmdSearch = "search"
 cmdCat = "cat"
 cmdAddSession = "addsession"
@@ -116,7 +120,7 @@ cmdAddRoutine = "addroutine"
 cmdAddExtraction = "addextraction"
 cmdImport = "import"
 
-cmds = [cmdGet, cmdDo, cmdRm, cmdSearch, cmdCat, cmdAddSession, cmdAddRoutine, cmdAddExtraction, cmdImport]
+cmds = [cmdGet, cmdDo, cmdRm, cmdRmSession, cmdSearch, cmdCat, cmdAddSession, cmdAddRoutine, cmdAddExtraction, cmdImport]
 
 # aliases
 cmdAliases = {
@@ -550,6 +554,8 @@ elif subcommand == cmdRm:
             name = p.eatParam("name")
         elif p.arg() in ["--help", "-h"]:
             error(rmUsage)
+        else:
+            error(f"Unknown option {p.arg()}")
 
     if name == None: error(rmUsage)
 
@@ -571,6 +577,22 @@ elif subcommand == cmdRm:
                     error("Unknown error")
 
     if respBody == None: error(f"relinos rm {name}: no such extraction or routine")
+elif subcommand == cmdRmSession:
+    name = None
+    while p.hasMore():
+        if not p.arg().startswith("-"):
+            if name != None: error(rmSessionUsage)
+            name = p.eatParam("name")
+        elif p.arg() in ["--help", "-h"]:
+            error(rmSessionUsage)
+        else:
+            error(f"Unknown option {p.arg()}")
+
+    if name == None: error(rmSessionUsage)
+    url = serverName + "/sessions/" + urllib.parse.quote(name) 
+    req = createRequest("DELETE", url)
+    handleRequest(req)
+
 elif subcommand == cmdImport:
     url = serverName + "/import"
     params = {}
