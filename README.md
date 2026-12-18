@@ -182,7 +182,7 @@ re do --name google_com_search --p.search_term "dog" --p.max_pages "1" --format 
 |`--format`     | Returns final site after all interactions in the output format           | `"html"` or `"md"` or `"json"`            |
 |`--action`     | A website interaction to perform, [see Actions](#actions)                | `actionSelect "//div[@id='email']"`  |
 |`--pagination` | Paginates over multiple pages. It is a json array containing the xpath for the next page url and the nr of pages to get | `"//a[@id='nextpage']" "2"`  |
-|`--extraction`|  Specify a saved extraction's name or a full extraction. Requires format: "json". Don't forget to escape regexes to keep the JSON valid, [see Extraction](#extraction) to apply to the final html  | `"google_com_search_results"`           |
+|`--extraction`|  Specify a saved extraction's name or a local json file. Requires format: "json". Don't forget to escape regexes to keep the JSON valid, [see Extraction](#extraction) to apply to the final html  | `"google_com_search_results"`           |
 
 ## Actions
 
