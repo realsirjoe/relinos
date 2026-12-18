@@ -74,6 +74,7 @@ addRoutineUsage = """Usage: relinos addroutine <name> <url> [options...]
  -a, --action <type> <v0> <v1>  Action to perform
  -c, --cache <duration>         Use cached response if newer than <duration> (e.g. 60m, 24h, 30d)
  -d, --debug                    Enable debug mode 
+ --description                  Routine Description
  -e, --extraction <name>        Extraction to use for JSON output
  --force                        Overwrite existing routine
  -f, --format <format>          Output format (html, md or json)
@@ -88,6 +89,7 @@ addExtractionUsage = """Usage: relinos addextraction <name> <url> [options...]
  -a, --action <type> <v0> <v1>  Action to perform
  -c, --cache <duration>         Use cached response if newer than <duration> (e.g. 60m, 24h, 30d)
  -d, --debug                    Enable debug mode
+ --description                  Extraction Description
  -e, --extraction <file>        Extraction to use for JSON output
  --force                        Overwrite an existing extraction
  -f, --format <format>          Output format (html, md or json)
@@ -466,6 +468,9 @@ elif subcommand == cmdAddRoutine:
         if p.arg() in ["--force"]:
             p.i += 1
             params["overwrite"] = True
+        elif p.arg() in ["--description"]:
+            p.i += 1
+            body["description"] = p.eatParam("--description")
         elif p.arg().startswith("--p.") or p.arg().startswith("--param."):
             if "params" not in body: body["params"] = {}
             arg = p.arg()
@@ -520,6 +525,9 @@ elif subcommand == cmdAddExtraction:
         if p.arg() in ["--force"]:
             p.i += 1
             params["overwrite"] = True
+        elif p.arg() in ["--description"]:
+            p.i += 1
+            body["description"] = p.eatParam("--description")
         else:
             error(f"Unknown option {p.arg()}")
 
