@@ -9,6 +9,8 @@
 
 </div>
 
+![Relinos Demo](https://raw.githubusercontent.com/realsirjoe/designs/master/relinos_demo.gif)
+
 # Getting Started
 
 Relinos runs on Linux and macOS
