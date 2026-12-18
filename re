@@ -197,7 +197,7 @@ def startDaemon():
     if os.path.exists(pidFile): return
 
     startScript = subprocess.check_output(
-        [sys.executable, "-c", "import relinos, pathlib; print(pathlib.Path(relinos.__file__).parent / 'start.sh')"],
+        [os.path.expanduser("~/.relinos/env/bin/python3"), "-c", "import relinos, pathlib; print(pathlib.Path(relinos.__file__).parent / 'start.sh')"],
         text=True
     ).strip()
 
