@@ -338,6 +338,11 @@ Each setting follows the format `VARIABLE=VALUE`.
 
 Restart the daemon for configuration changes to take effect. Run `re stop`, the daemon will automatically restart on your next CLI call.
 
+## REST API
+
+You may use the api instead of the cli directly. 
+Read the [API Doc](DOCS_API.md) for detailed usage
+
 ## Migrate from Older Versions
 
 If you're upgrading from Relinos **< 0.4** routine parameters have been redesigned to be simpler, more powerful, and less prone to human errors. 
