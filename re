@@ -39,6 +39,7 @@ getUsage = """Usage: relinos get <url> [options...]
  -e, --extraction [name|file.json] Extraction to use for JSON output (prompt if omitted)
  -f, --format <format>             Output format (html, md or json)
  -h, --help                        Get help for commands
+ --includeMeta                     Wrap the response and include meta information
  --pagination <xpath> <nrpages>    Go over multiple pages
  -p, --proxy                       Proxy to use for request
  -r, --render                      Render the url in a real browser
@@ -50,6 +51,7 @@ doUsage = """Usage: relinos do [options...]
  -e, --extraction [name|file.json] Extraction to use for JSON output (prompt if omitted)
  -f, --format <format>             Output format (html, md or json)
  -h, --help                        Get help for commands
+ --includeMeta                     Wrap the response and include meta information
  [--p|--param].<name> <value>      Set a routine parameter
  -p, --proxy                       Proxy to use for request
  -n, --name <name>                 Name of the routine to run 
@@ -76,6 +78,7 @@ addRoutineUsage = """Usage: relinos addroutine <name> <url> [options...]
  --force                        Overwrite existing routine
  -f, --format <format>          Output format (html, md or json)
  -h, --help                     Get help for commands
+ --includeMeta                  Wrap the response and include meta information
  --pagination <xpath> <nrpages> Go over multiple pages
  --param.<name>.<key> <value>   Param options e.g. --param.<name>.description "Custom description"
  -r, --render                   Render the url in a real browser
@@ -89,6 +92,7 @@ addExtractionUsage = """Usage: relinos addextraction <name> <url> [options...]
  --force                        Overwrite an existing extraction
  -f, --format <format>          Output format (html, md or json)
  -h, --help                     Print help
+ --includeMeta                  Wrap the response and include meta information
  --pagination <xpath> <nrpages> Go over multiple pages
  -n, --name                     Routine name
  [--p|--param].<name> <value>   Set a routine parameter
@@ -290,6 +294,9 @@ def parseGet(p: Parser, body: dict[str, Any]) -> bool:
     elif p.arg() in ["--pagination"]:
         p.i += 1
         body["pagination"] = [p.eatParam("--pagination"), p.eatParam("--pagination")]
+    elif p.arg() in ["--includeMeta"]:
+        p.i += 1
+        body["includeMeta"] = True
     else:
         return False
     return True
@@ -326,6 +333,9 @@ def parseDo(p: Parser, body: dict[str, Any]) -> bool:
         p.i += 1
         paramValue = p.eatParam(arg)
         body["params"][paramKey] = paramValue
+    elif p.arg() in ["--includeMeta"]:
+        p.i += 1
+        body["includeMeta"] = True
     else:
         return False
     return True
