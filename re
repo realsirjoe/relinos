@@ -39,6 +39,7 @@ getUsage = """Usage: relinos get <url> [options...]
  -e, --extraction [name|file.json] Extraction to use for JSON output (prompt if omitted)
  -f, --format <format>             Output format (html, md or json)
  -h, --help                        Get help for commands
+ --pagination <xpath> <nrpages>    Go over multiple pages
  -p, --proxy                       Proxy to use for request
  -r, --render                      Render the url in a real browser
  -s, --sessionID <id>              Reuse an existing session (cookies, localStorage, indexedDB)"""
@@ -68,16 +69,17 @@ catUsage = """Usage: relinos cat <name>
 addSessionUsage = """Usage: relinos addsession"""
 
 addRoutineUsage = """Usage: relinos addroutine <name> <url> [options...]
- -a, --action <type> <v0> <v1> Action to perform
- -c, --cache <duration>        Use cached response if newer than <duration> (e.g. 60m, 24h, 30d)
- -d, --debug                   Enable debug mode 
- -e, --extraction <name>       Extraction to use for JSON output
- --force                       Overwrite existing routine
- -f, --format <format>         Output format (html, md or json)
- -h, --help                    Get help for commands
- --param.<name>.<key> <value>  Param options e.g. --param.<name>.description "Custom description"
- -r, --render                  Render the url in a real browser
- -s, --sessionID <id>          Reuse an existing session (cookies, localStorage, indexedDB)"""
+ -a, --action <type> <v0> <v1>  Action to perform
+ -c, --cache <duration>         Use cached response if newer than <duration> (e.g. 60m, 24h, 30d)
+ -d, --debug                    Enable debug mode 
+ -e, --extraction <name>        Extraction to use for JSON output
+ --force                        Overwrite existing routine
+ -f, --format <format>          Output format (html, md or json)
+ -h, --help                     Get help for commands
+ --pagination <xpath> <nrpages> Go over multiple pages
+ --param.<name>.<key> <value>   Param options e.g. --param.<name>.description "Custom description"
+ -r, --render                   Render the url in a real browser
+ -s, --sessionID <id>           Reuse an existing session (cookies, localStorage, indexedDB)"""
 
 addExtractionUsage = """Usage: relinos addextraction <name> <url> [options...]
  -a, --action <type> <v0> <v1>  Action to perform
@@ -87,6 +89,7 @@ addExtractionUsage = """Usage: relinos addextraction <name> <url> [options...]
  --force                        Overwrite an existing extraction
  -f, --format <format>          Output format (html, md or json)
  -h, --help                     Print help
+ --pagination <xpath> <nrpages> Go over multiple pages
  -n, --name                     Routine name
  [--p|--param].<name> <value>   Set a routine parameter
  -p, --proxy                    Proxy to use for request
@@ -284,6 +287,9 @@ def parseGet(p: Parser, body: dict[str, Any]) -> bool:
             else:
                 actionArr.append("")
         body["actions"].append(actionArr)
+    elif p.arg() in ["--pagination"]:
+        p.i += 1
+        body["pagination"] = [p.eatParam("--pagination"), p.eatParam("--pagination")]
     else:
         return False
     return True
