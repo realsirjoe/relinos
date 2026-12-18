@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 from typing import Any
+import os
+import signal
 import sys
 import subprocess
 import json
@@ -30,7 +32,8 @@ commands:
     rm             Remove an extraction or routine
     import         Import an extraction or routine
     addsession     Add a session
-    addroutine     Add a routine"""
+    addroutine     Add a routine
+    stop           Stop daemon"""
 
 getUsage = """Usage: relinos get <url> [options...]
  -a, --action <type> <v0> <v1>     Action to perform
@@ -119,8 +122,9 @@ cmdAddSession = "addsession"
 cmdAddRoutine = "addroutine"
 cmdAddExtraction = "addextraction"
 cmdImport = "import"
+cmdStop = "stop"
 
-cmds = [cmdGet, cmdDo, cmdRm, cmdRmSession, cmdSearch, cmdCat, cmdAddSession, cmdAddRoutine, cmdAddExtraction, cmdImport]
+cmds = [cmdGet, cmdDo, cmdRm, cmdRmSession, cmdSearch, cmdCat, cmdAddSession, cmdAddRoutine, cmdAddExtraction, cmdImport, cmdStop]
 
 # aliases
 cmdAliases = {
@@ -188,12 +192,9 @@ def handleRequest(req: urllib.request.Request):
 def startDaemon():
     ''' If the daemon is not already running it starts it '''
     maxStartupTime = 20
-    req = createRequest("GET", serverName + "/ping")
-    try:
-        with urllib.request.urlopen(req, timeout=1) as resp: resp.read()
-        return
-    except Exception:
-        pass
+
+    pidFile = os.path.expanduser("~/.relinos/daemon.pid")
+    if os.path.exists(pidFile): return
 
     startScript = subprocess.check_output(
         [sys.executable, "-c", "import relinos, pathlib; print(pathlib.Path(relinos.__file__).parent / 'start.sh')"],
@@ -208,6 +209,7 @@ def startDaemon():
         start_new_session=True
     )
 
+    req = createRequest("GET", serverName + "/ping")
     req2 = createRequest("GET", workerName + "/ping")
     st = monotonic()
     while (monotonic() - st) < maxStartupTime:
@@ -221,7 +223,15 @@ def startDaemon():
         sleep(0.5)
     error("Could not start relinos daemon, unknown error. Report an issue at https://github.com/realsirjoe/relinos")
 
-startDaemon()
+def stopDaemon():
+    pidFile = os.path.expanduser("~/.relinos/daemon.pid")
+
+    if os.path.exists(pidFile):
+        with open(pidFile) as f:
+            pid = int(f.read().strip())
+
+        os.kill(pid, signal.SIGTERM)
+
 openCommand = getOpenCommand()
 
 p = Parser(sys.argv[1:])
@@ -235,6 +245,8 @@ if subcommand not in cmds:
     subcommand = defaultCmd
 else:
     p.i += 1
+
+if subcommand != cmdStop: startDaemon()
 
 def eatExtractionParam(p: Parser) -> str | dict[str, Any]:
     if p.hasMore() and not p.arg().startswith("-"):
@@ -627,5 +639,7 @@ elif subcommand == cmdImport:
 
     req = createRequest("POST", url, params=params, jsonData=body)
     _, _ = handleRequest(req)
+elif subcommand == cmdStop:
+    stopDaemon()
 else: 
     error()
