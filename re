@@ -32,7 +32,9 @@ commands:
     rm             Remove an extraction or routine
     import         Import an extraction or routine
     addsession     Add a session
+    rmsession      Remove a session
     addroutine     Add a routine
+    addextraction  Add an extraction
     stop           Stop daemon"""
 
 getUsage = """Usage: relinos get <url> [options...]
@@ -137,6 +139,10 @@ def error(text=getUsage):
     print(text, file=sys.stderr)
     sys.exit(1)
 
+def help(text):
+    print(text)
+    sys.exit(0)
+
 def getOpenCommand() -> str:
     if sys.platform == "darwin":
         return "open"
@@ -235,7 +241,7 @@ def stopDaemon():
 openCommand = getOpenCommand()
 
 p = Parser(sys.argv[1:])
-if not p.hasMore() or p.arg() in ["-h", "--help"]: error(rootUsage)
+if not p.hasMore() or p.arg() in ["-h", "--help"]: help(rootUsage)
 
 subcommand = p.arg()
 if subcommand in cmdAliases: 
@@ -275,7 +281,7 @@ def parseGet(p: Parser, body: dict[str, Any]) -> bool:
         body["url"] = p.eatParam("url")
     elif p.arg() in ["--help", "-h"]:
         p.i += 1
-        error(getUsage)
+        help(getUsage)
     elif p.arg() in ["--render", "-r"]:
         p.i += 1
         body["render"] = True
@@ -321,7 +327,7 @@ def parseGet(p: Parser, body: dict[str, Any]) -> bool:
 
 def parseDo(p: Parser, body: dict[str, Any]) -> bool:
     if p.arg() in ["--help", "-h"]:
-        error(doUsage)
+        help(doUsage)
     elif p.arg() in ["--name", "-n"]:
         p.i += 1
         body["name"] = p.eatParam("--name")
@@ -406,7 +412,7 @@ elif subcommand == cmdSearch:
     while p.hasMore():
         if p.arg() in ["--help", "-h"]:
             p.i += 1
-            error(searchUsage)
+            help(searchUsage)
         elif p.arg() in ["--query", "-q"]:
             p.i += 1
             params["q"] = p.eatParam("--query")
@@ -434,7 +440,7 @@ elif subcommand == cmdCat:
             if name != None: error(catUsage)
             name = p.eatParam("name")
         elif p.arg() in ["--help", "-h"]:
-            error(catUsage)
+            help(catUsage)
 
     if name == None: error(catUsage)
 
@@ -466,7 +472,7 @@ elif subcommand == cmdAddSession:
 
 elif subcommand == cmdAddRoutine:
     if p.hasMore() and p.arg() in ["-h", "--help"]:
-        error(addRoutineUsage)
+        help(addRoutineUsage)
 
     name = p.eatParam("name")
     body = {}
@@ -475,7 +481,7 @@ elif subcommand == cmdAddRoutine:
     while p.hasMore():
         if p.arg() in ["-h", "--help"]:
             p.i += 1
-            error(addRoutineUsage)
+            help(addRoutineUsage)
             continue
 
         didParse = parseGet(p, body)
@@ -519,7 +525,7 @@ elif subcommand == cmdAddRoutine:
 
 elif subcommand == cmdAddExtraction:
     if p.hasMore() and p.arg() in ["-h", "--help"]:
-        error(addExtractionUsage)
+        help(addExtractionUsage)
 
     name = p.eatParam("name")
     if name.startswith("http://") or name.startswith("https://"):
@@ -530,7 +536,7 @@ elif subcommand == cmdAddExtraction:
 
     while p.hasMore():
         if p.arg() in ["-h", "--help"]:
-            error(addExtractionUsage)
+            help(addExtractionUsage)
             continue 
 
         didParse = parseGet(p, body)
@@ -565,7 +571,7 @@ elif subcommand == cmdRm:
             if name != None: error(rmUsage)
             name = p.eatParam("name")
         elif p.arg() in ["--help", "-h"]:
-            error(rmUsage)
+            help(rmUsage)
         else:
             error(f"Unknown option {p.arg()}")
 
@@ -596,7 +602,7 @@ elif subcommand == cmdRmSession:
             if name != None: error(rmSessionUsage)
             name = p.eatParam("name")
         elif p.arg() in ["--help", "-h"]:
-            error(rmSessionUsage)
+            help(rmSessionUsage)
         else:
             error(f"Unknown option {p.arg()}")
 
@@ -611,7 +617,7 @@ elif subcommand == cmdImport:
     while p.hasMore():
         if p.arg() in ["--help", "-h"]:
             p.i += 1
-            error(importUsage)
+            help(importUsage)
         elif p.arg() in ["-f"]:
             p.i += 1
             params["overwrite"] = True
