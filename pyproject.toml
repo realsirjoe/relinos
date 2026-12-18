@@ -5,11 +5,11 @@ strict = true
 include = ["relinos*"]
 
 [tool.setuptools.package-data]
-relinos = ["data/*", "extensions/*", "start.sh"]
+relinos = ["data/*", "extensions/**/*", "start.sh"]
 
 [project]
 name = "relinos"
-version = "0.8.31"
+version = "0.8.32"
 description = "Self hosted scraping api"
 
 dependencies = [
