@@ -134,7 +134,7 @@ cmdAliases = {
 defaultCmd = cmdGet
 
 def error(text=getUsage):
-    print(text)
+    print(text, file=sys.stderr)
     sys.exit(1)
 
 def getOpenCommand() -> str:
@@ -263,7 +263,7 @@ def eatExtractionParam(p: Parser) -> str | dict[str, Any]:
                 error(f"Cannot read extraction file '{extraction}'")
         return extraction
     else:
-        print("Enter your extraction (press Ctrl+D to finish):")
+        print("Enter your extraction (press Ctrl+D to finish):", file=sys.stderr)
         rawExtraction = sys.stdin.read()
         try:
             return json.loads(rawExtraction)
