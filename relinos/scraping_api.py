@@ -1489,10 +1489,12 @@ class BrowserManager:
         tabs = await self.browser.get_opened_tabs()
         for tab in tabs[1:]: await tab.close()
 
-        params = {"origin": "*", "storageTypes": "all"}
-        await self.page._execute_command(
-            Command(method="Storage.clearDataForOrigin", params=params)
-        )
+        for origin in self._origins:
+            params = {"origin": origin, "storageTypes": "all"}
+            await self.page._execute_command(
+                Command(method="Storage.clearDataForOrigin", params=params)
+            )
+
         self._origins = set()
         # this immediately detects when browser freezes, e.g. after computer sleeps
         # so it can be closed and reopened
