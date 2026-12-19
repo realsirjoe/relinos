@@ -1494,6 +1494,7 @@ class BrowserManager:
             await self.page._execute_command(
                 Command(method="Storage.clearDataForOrigin", params=params)
             )
+        await self.page.delete_all_cookies()
 
         self._origins = set()
         # this immediately detects when browser freezes, e.g. after computer sleeps
